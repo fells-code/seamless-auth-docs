@@ -17,7 +17,7 @@ is held to the same conformance suite as the Express, Fastify, Go, and Python ad
 languages see [Server SDKs And Adapters](/build/server-sdks).
 
 Source: [fells-code/seamless-auth-rust](https://github.com/fells-code/seamless-auth-rust). Current
-release: `0.2.0` (pre-1.0, so the public API may change between minor versions).
+release: `0.7.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
@@ -122,8 +122,8 @@ The builder also has:
 | `audience`                             | the issuer                               | Expected `aud` of the auth API's tokens                                                  |
 | `cookie_domain`                        | none                                     | Cookie `Domain`                                                                          |
 | `insecure_cookies`                     | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
-| `same_site`                            | `None`, or `Lax` with `insecure_cookies` | Cookie `SameSite`                                                                        |
-| `allowed_origins`                      | none                                     | The only cross-origin callers allowed to change state while cookies are `SameSite=None` |
+| `same_site`                            | `Lax` (from v0.7.0)                      | Cookie `SameSite`; set `None` for a browser app on another site                         |
+| `allowed_origins`                      | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `session_cookie_names`                 | `seamless-access`, `seamless-refresh`    | Session cookie names                                                                     |
 | `flow_cookie_names`                    | `seamless-ephemeral`                     | Sign-in flow cookie names                                                                |
 | `deliver`                              | none                                     | Send OTP codes and magic links through your own transports                               |
@@ -176,11 +176,17 @@ The same `/auth` routes serve two contracts:
 itself, so it works on any route, and it does not refresh. `auth.authenticate(&headers)` runs the
 same check without answering the request.
 
-While cookies are `SameSite=None`, a state-changing request the guard admits on the cookie from
-another site (`Sec-Fetch-Site: cross-site`, or an `Origin` outside `allowed_origins`) answers 403
-`cross_site_request_blocked`. The auth routes only accept JSON request bodies (`application/json`
-or a `+json` type); anything else answers 415 `unsupported_media_type`. The frontend SDKs already
-send JSON.
+A state-changing request on the auth routes, or one the guard admits on the cookie, is checked for a
+cross-site origin whatever the `SameSite` setting, because a sibling subdomain is same-site and a
+`Lax` cookie still rides its requests. An `Origin` of `null`, `Sec-Fetch-Site: cross-site`, or a
+`Sec-Fetch-Site` value the check does not know answers 403 `cross_site_request_blocked`. A
+`Sec-Fetch-Site: same-site` request, or one without `Sec-Fetch-Site` that carries an `Origin`, needs
+that `Origin` on `allowed_origins` when it is set, or naming the request's `Host` when it is not.
+Behind a proxy that rewrites `Host`, set `allowed_origins`. Before v0.7.0 `same_site` defaulted to
+`None` (`Lax` with `insecure_cookies`).
+
+The auth routes only accept JSON request bodies (`application/json` or a `+json` type); anything
+else answers 415 `unsupported_media_type`. The frontend SDKs already send JSON.
 
 See [Bearer Transport For Native Clients](/build/server-sdks#bearer-transport-for-native-clients)
 for the full contract, which every adapter shares.
@@ -199,9 +205,15 @@ and [React Native](/build/react-native-sdk). Browser requests to your own protec
 
 ## Version Compatibility
 
-| `seamless-auth` (crates.io) | Auth API         | Rust  | Axum |
-| --------------------------- | ---------------- | ----- | ---- |
-| 0.2.0                       | v0.18.0 or later | 1.88+ | 0.8  |
+| `seamless-auth` (crates.io) | Auth API                                               | Rust  | Axum |
+| --------------------------- | ------------------------------------------------------ | ----- | ---- |
+| 0.7.0                       | v0.18.0 or later (permission guards: v0.23.0 or later) | 1.88+ | 0.8  |
+
+0.7.0 changes the cross-site defaults: `same_site` defaults to `Lax`, and without `allowed_origins` a
+state-changing request's `Origin` must name the request's `Host`. If your frontend is on another
+origin, or a proxy rewrites `Host`, list the frontend's origin in `allowed_origins`; if it is on
+another site, also call `.same_site(SameSite::None)`. See [Cookie And Bearer
+Transport](#cookie-and-bearer-transport).
 
 Which routes the adapter serves comes from the adapter manifest the auth API publishes at
 `/.well-known/seamless-adapter.json`, first served by auth API v0.18.0, so a new API route works

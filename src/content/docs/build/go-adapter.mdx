@@ -18,14 +18,14 @@ is held to the same conformance suite as the Express, Fastify, Python, and Rust 
 languages see [Server SDKs And Adapters](/build/server-sdks).
 
 Source: [fells-code/seamless-auth-go](https://github.com/fells-code/seamless-auth-go). Current
-release: `v0.2.0` (pre-1.0, so the public API may change between minor versions).
+release: `v0.7.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
 ## Install
 
 ```bash
-go get github.com/fells-code/seamless-auth-go@v0.2.0
+go get github.com/fells-code/seamless-auth-go@v0.7.0
 ```
 
 It needs Go 1.22 or later. The package name is `seamlessauth`.
@@ -135,8 +135,8 @@ already has them in `.env`.
 | `Audience`                                    | `AuthServerIssuer`                       | Expected `aud` of the auth API's tokens                                                  |
 | `CookieDomain`                                | none                                     | Cookie `Domain`                                                                          |
 | `InsecureCookies`                             | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
-| `CookieSameSite`                              | `None`, or `Lax` with `InsecureCookies`  | Cookie `SameSite`                                                                        |
-| `AllowedOrigins`                              | none                                     | The only cross-origin callers allowed to change state while cookies are `SameSite=None` |
+| `CookieSameSite`                              | `Lax` (from v0.7.0)                      | Cookie `SameSite`; set `None` for a browser app on another site                         |
+| `AllowedOrigins`                              | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `AccessCookieName`, `RefreshCookieName`       | `seamless-access`, `seamless-refresh`    | Session cookie names                                                                     |
 | `RegistrationCookieName`, `PreAuthCookieName` | `seamless-ephemeral`                     | Sign-in flow cookie names                                                                |
 | `Deliver`                                     | none                                     | Send OTP codes and magic links through your own transports                               |
@@ -185,11 +185,17 @@ The same `/auth` routes serve two contracts:
 itself, so it works on any route, and it does not refresh. `auth.Authenticate(r)` runs the same
 check without answering the request (and without the cross-site check below).
 
-While cookies are `SameSite=None`, a state-changing request `RequireAuth` admits on the cookie from
-another site (`Sec-Fetch-Site: cross-site`, or an `Origin` outside `AllowedOrigins`) answers 403
-`cross_site_request_blocked`. The auth routes only accept JSON request bodies (`application/json`
-or a `+json` type); anything else answers 415 `unsupported_media_type`. The frontend SDKs already
-send JSON.
+A state-changing request on the auth routes, or one `RequireAuth` admits on the cookie, is checked
+for a cross-site origin whatever the `SameSite` setting, because a sibling subdomain is same-site
+and a `Lax` cookie still rides its requests. An `Origin` of `null`, `Sec-Fetch-Site: cross-site`, or
+a `Sec-Fetch-Site` value the check does not know answers 403 `cross_site_request_blocked`. A
+`Sec-Fetch-Site: same-site` request, or one without `Sec-Fetch-Site` that carries an `Origin`, needs
+that `Origin` on `AllowedOrigins` when it is set, or naming the request's `Host` when it is not.
+Behind a proxy that rewrites `Host`, set `AllowedOrigins`. Before v0.7.0 `CookieSameSite` defaulted
+to `None` (`Lax` with `InsecureCookies`).
+
+The auth routes only accept JSON request bodies (`application/json` or a `+json` type); anything
+else answers 415 `unsupported_media_type`. The frontend SDKs already send JSON.
 
 See [Bearer Transport For Native Clients](/build/server-sdks#bearer-transport-for-native-clients)
 for the full contract, which every adapter shares.
@@ -208,9 +214,14 @@ and [React Native](/build/react-native-sdk). Browser requests to your own protec
 
 ## Version Compatibility
 
-| `seamless-auth-go` | Auth API         | Go    |
-| ------------------ | ---------------- | ----- |
-| v0.2.0             | v0.18.0 or later | 1.22+ |
+| `seamless-auth-go` | Auth API                                                  | Go    |
+| ------------------ | --------------------------------------------------------- | ----- |
+| v0.7.0             | v0.18.0 or later (permission guards: v0.23.0 or later)    | 1.22+ |
+
+v0.7.0 changes the cross-site defaults: `CookieSameSite` defaults to `Lax`, and without
+`AllowedOrigins` a state-changing request's `Origin` must name the request's `Host`. If your frontend
+is on another origin, list it in `AllowedOrigins`; if it is on another site, also set
+`CookieSameSite` to `http.SameSiteNoneMode`. See [Cookie And Bearer Transport](#cookie-and-bearer-transport).
 
 Which routes the adapter serves comes from the adapter manifest the auth API publishes at
 `/.well-known/seamless-adapter.json`, first served by auth API v0.18.0, so a new API route works

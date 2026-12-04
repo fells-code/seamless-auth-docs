@@ -18,7 +18,7 @@ managed instance). For Node.js backends see [Server SDKs And Adapters](/build/se
 and Rust see [Go](/build/go-adapter) and [Rust](/build/rust-adapter).
 
 Source: [fells-code/seamless-auth-python](https://github.com/fells-code/seamless-auth-python).
-Current release: `0.2.0` (pre-1.0, so the public API may change between minor versions).
+Current release: `0.7.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
@@ -167,8 +167,8 @@ already has them in `.env`.
 | `audience`                                         | the issuer                                | Expected `aud` of the auth API's tokens                                                  |
 | `cookie_domain`                                    | none                                      | Cookie `Domain`                                                                          |
 | `insecure_cookies`                                 | `False`                                   | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
-| `same_site`                                        | `None`, or `Lax` with `insecure_cookies`  | Cookie `SameSite`                                                                        |
-| `allowed_origins`                                  | none                                      | The only cross-origin callers allowed to change state while cookies are `SameSite=None` |
+| `same_site`                                        | `Lax` (from v0.7.0)                       | Cookie `SameSite`; set `None` for a browser app on another site                         |
+| `allowed_origins`                                  | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `access_cookie_name`, `refresh_cookie_name`        | `seamless-access`, `seamless-refresh`     | Session cookie names                                                                     |
 | `registration_cookie_name`, `pre_auth_cookie_name` | `seamless-ephemeral`                      | Sign-in flow cookie names                                                                |
 | `deliver`                                          | none                                      | Send OTP codes and magic links through your own transports                               |
@@ -220,10 +220,17 @@ The guard (`RequireUser`, `require_auth`) accepts either the session cookie or a
 token in `Authorization: Bearer`, and the cookie wins when both are present. It does not refresh.
 `Adapter.authenticate(headers)` runs the same check anywhere else.
 
-While cookies are `SameSite=None`, a state-changing request admitted on the cookie from another
-site (`Sec-Fetch-Site: cross-site`, or an `Origin` outside `allowed_origins`) answers 403. The
-auth routes only accept JSON request bodies (`application/json` or a `+json` type); anything else
-answers 415 `unsupported_media_type`. The frontend SDKs already send JSON.
+A state-changing request on the auth routes, or one the guard admits on the cookie, is checked for a
+cross-site origin whatever the `SameSite` setting, because a sibling subdomain is same-site and a
+`Lax` cookie still rides its requests. An `Origin` of `null`, `Sec-Fetch-Site: cross-site`, or a
+`Sec-Fetch-Site` value the check does not know answers 403 `cross_site_request_blocked`. A
+`Sec-Fetch-Site: same-site` request, or one without `Sec-Fetch-Site` that carries an `Origin`, needs
+that `Origin` on `allowed_origins` when it is set, or naming the request's `Host` when it is not.
+Behind a proxy that rewrites `Host`, set `allowed_origins`. Before v0.7.0 `same_site` defaulted to
+`None` (`Lax` with `insecure_cookies`).
+
+The auth routes only accept JSON request bodies (`application/json` or a `+json` type); anything
+else answers 415 `unsupported_media_type`. The frontend SDKs already send JSON.
 
 See [Bearer Transport For Native Clients](/build/server-sdks#bearer-transport-for-native-clients)
 for the full contract, which every adapter shares.
@@ -247,9 +254,15 @@ That is the same for [React](/build/react-sdk), [Angular](/build/angular-sdk),
 
 ## Version Compatibility
 
-| `seamless-auth` (PyPI) | Auth API              | Python | Frameworks                          |
-| ---------------------- | --------------------- | ------ | ----------------------------------- |
-| 0.2.0                  | v0.18.0 or later      | 3.11+  | FastAPI 0.115+, Django 5.2+         |
+| `seamless-auth` (PyPI) | Auth API                                               | Python | Frameworks                  |
+| ---------------------- | ------------------------------------------------------ | ------ | --------------------------- |
+| 0.7.0                  | v0.18.0 or later (permission guards: v0.23.0 or later) | 3.11+  | FastAPI 0.115+, Django 5.2+ |
+
+0.7.0 changes the cross-site defaults: `same_site` defaults to `Lax`, and without `allowed_origins` a
+state-changing request's `Origin` must name the request's `Host`. If your frontend is on another
+origin, or a proxy rewrites `Host`, list the frontend's origin in `allowed_origins`; if it is on
+another site, also pass `same_site="None"`. See [Cookie And Bearer
+Transport](#cookie-and-bearer-transport).
 
 Which routes the adapter serves comes from the adapter manifest the auth API publishes at
 `/.well-known/seamless-adapter.json`, first served by auth API v0.18.0, so a new API route works
