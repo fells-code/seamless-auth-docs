@@ -18,14 +18,14 @@ is held to the same conformance suite as the Express, Fastify, Python, and Rust 
 languages see [Server SDKs And Adapters](/build/server-sdks).
 
 Source: [fells-code/seamless-auth-go](https://github.com/fells-code/seamless-auth-go). Current
-release: `v0.2.0` (pre-1.0, so the public API may change between minor versions).
+release: `v0.7.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
 ## Install
 
 ```bash
-go get github.com/fells-code/seamless-auth-go@v0.2.0
+go get github.com/fells-code/seamless-auth-go@v0.7.0
 ```
 
 It needs Go 1.22 or later. The package name is `seamlessauth`.
@@ -214,9 +214,14 @@ and [React Native](/build/react-native-sdk). Browser requests to your own protec
 
 ## Version Compatibility
 
-| `seamless-auth-go` | Auth API         | Go    |
-| ------------------ | ---------------- | ----- |
-| v0.2.0             | v0.18.0 or later | 1.22+ |
+| `seamless-auth-go` | Auth API                                                  | Go    |
+| ------------------ | --------------------------------------------------------- | ----- |
+| v0.7.0             | v0.18.0 or later (permission guards: v0.23.0 or later)    | 1.22+ |
+
+v0.7.0 changes the cross-site defaults: `CookieSameSite` defaults to `Lax`, and without
+`AllowedOrigins` a state-changing request's `Origin` must name the request's `Host`. If your frontend
+is on another origin, list it in `AllowedOrigins`; if it is on another site, also set
+`CookieSameSite` to `http.SameSiteNoneMode`. See [Cookie And Bearer Transport](#cookie-and-bearer-transport).
 
 Which routes the adapter serves comes from the adapter manifest the auth API publishes at
 `/.well-known/seamless-adapter.json`, first served by auth API v0.18.0, so a new API route works
