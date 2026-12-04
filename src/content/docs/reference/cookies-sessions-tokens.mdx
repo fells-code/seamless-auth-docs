@@ -60,19 +60,30 @@ createSeamlessAuthServer({
 
 ## Cookie Attributes
 
-The Express adapter sets cookies as:
+The Node adapters (`@seamless-auth/express`, `@seamless-auth/fastify`, and `@seamless-auth/nextjs`)
+set cookies as:
 
-| Attribute  | Current behavior                               |
-| ---------- | ---------------------------------------------- |
-| `httpOnly` | Always true                                    |
-| `path`     | `/`                                            |
-| `domain`   | `cookieDomain` option, if provided             |
-| `maxAge`   | Token TTL returned by the auth API             |
-| `secure`   | true when `NODE_ENV=production`                |
-| `sameSite` | `none` in production, `lax` outside production |
+| Attribute  | Current behavior                                                    |
+| ---------- | ------------------------------------------------------------------- |
+| `httpOnly` | Always true                                                         |
+| `path`     | `/`                                                                 |
+| `domain`   | `cookieDomain` option, if provided                                  |
+| `maxAge`   | Token TTL returned by the auth API                                  |
+| `secure`   | `cookieSecure` option, default `true` whatever `NODE_ENV` is        |
+| `sameSite` | `cookieSameSite` option, default `lax` whatever `cookieSecure` is   |
 
-For cross-site browser deployments, use HTTPS and set a cookie domain that matches the frontend/API
-shape you are deploying.
+`NODE_ENV` does not change either attribute. Set `cookieSecure: false` only for local development
+over plain HTTP.
+
+The `lax` default applies from `@seamless-auth/express` 0.27.0, `@seamless-auth/fastify` 0.18.0,
+and `@seamless-auth/nextjs` 0.11.0 (`@seamless-auth/core` 0.27.0). Earlier versions defaulted
+`sameSite` to `none` when the cookie was secure and to `lax` otherwise. The Go, Python, and Rust
+adapters default to `Lax` from v0.7.0.
+
+If your browser app is served from a different site than the adapter, a `Lax` cookie is not sent on
+its cross-site requests. Set `cookieSameSite: 'none'` (with `cookieSecure` left on), set a cookie
+domain that matches the frontend/API shape you are deploying, and list the app's origins in
+`allowedOrigins`.
 
 ---
 

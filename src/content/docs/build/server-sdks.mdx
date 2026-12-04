@@ -127,21 +127,41 @@ Optional values:
 | `jwksKid`         | `dev-main`, with a startup warning | `kid` header on the HS256 service tokens the adapter signs, not the auth API's signing key ID; set it explicitly in production |
 | `cookieDomain`    | unset                              | Domain attribute for adapter cookies                   |
 | `cookieSecure`    | `true`                             | Secure attribute; set `false` only for local HTTP      |
-| `cookieSameSite`  | `none` if secure, else `lax`       | SameSite attribute for adapter cookies                 |
-| `allowedOrigins`  | unset                              | Origin allowlist for browsers without `Sec-Fetch-Site` |
+| `cookieSameSite`  | `lax`                              | SameSite attribute for adapter cookies; set `none` for a browser app on another site |
+| `allowedOrigins`  | unset (the `Origin` must match `Host`) | Origins allowed to make same-site or metadata-free state-changing requests |
 | `resolveClientIp` | Express `trust proxy` hops         | End-user IP forwarded to the auth API                  |
 | `messaging`       | unset                              | Deliver auth email and SMS from the adapter            |
 
-`allowedOrigins` feeds the adapter's cross-site request guard, which only runs when cookies are
-`SameSite=None` and only for state-changing methods (not `GET`, `HEAD`, or `OPTIONS`). The guard
-rejects `Sec-Fetch-Site: cross-site` with `403 { "error": "cross_site_request_blocked" }`; when a
-browser omits that header, the `Origin` must match an entry (case-insensitive), and with
-`allowedOrigins` unset those requests are allowed.
+`cookieSameSite` defaults to `lax` from `@seamless-auth/express` 0.27.0, `@seamless-auth/fastify`
+0.18.0, and `@seamless-auth/nextjs` 0.11.0. Earlier versions defaulted it to `none` when
+`cookieSecure` was on.
 
 Custom cookie names are also accepted (`accessCookieName`, `registrationCookieName`,
 `refreshCookieName`, `preAuthCookieName`).
 
 The Fastify `seamlessAuth` plugin takes the same options, `authServerIssuer` included.
+
+### Cross-site request guard
+
+`allowedOrigins` feeds the adapter's cross-site request guard. The guard runs on the auth routes and
+on `requireAuth` and the role guards for cookie sessions, for state-changing methods only (not
+`GET`, `HEAD`, or `OPTIONS`), whatever the `SameSite` setting: a sibling subdomain is same-site, so
+a `Lax` cookie still rides its requests. A refused request answers
+`403 { "error": "cross_site_request_blocked" }`.
+
+- An `Origin` of `null` is always refused.
+- `Sec-Fetch-Site: same-origin` passes. `cross-site`, or any value the Fetch Metadata spec does not
+  define, is refused.
+- `Sec-Fetch-Site: same-site` needs an `Origin` that matches. A `same-site` request with no
+  `Origin` is refused.
+- With `Sec-Fetch-Site: none` or no `Sec-Fetch-Site` at all, a request without an `Origin` passes
+  (a non-browser caller), and one with an `Origin` needs it to match.
+
+An `Origin` matches when it is in `allowedOrigins` (case-insensitive) or, with `allowedOrigins`
+unset, when its host equals the request's `Host`. Express and Fastify read the host from
+`req.host`, which follows `X-Forwarded-Host` only behind a proxy the framework is told to trust
+(`trust proxy`, `trustProxy`); Next.js reads the `Host` header. If your browser app is on a
+different host than the adapter, or a proxy rewrites `Host`, set `allowedOrigins`.
 
 ### Auth server issuer
 

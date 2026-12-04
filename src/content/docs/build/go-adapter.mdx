@@ -135,8 +135,8 @@ already has them in `.env`.
 | `Audience`                                    | `AuthServerIssuer`                       | Expected `aud` of the auth API's tokens                                                  |
 | `CookieDomain`                                | none                                     | Cookie `Domain`                                                                          |
 | `InsecureCookies`                             | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
-| `CookieSameSite`                              | `None`, or `Lax` with `InsecureCookies`  | Cookie `SameSite`                                                                        |
-| `AllowedOrigins`                              | none                                     | The only cross-origin callers allowed to change state while cookies are `SameSite=None` |
+| `CookieSameSite`                              | `Lax` (from v0.7.0)                      | Cookie `SameSite`; set `None` for a browser app on another site                         |
+| `AllowedOrigins`                              | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `AccessCookieName`, `RefreshCookieName`       | `seamless-access`, `seamless-refresh`    | Session cookie names                                                                     |
 | `RegistrationCookieName`, `PreAuthCookieName` | `seamless-ephemeral`                     | Sign-in flow cookie names                                                                |
 | `Deliver`                                     | none                                     | Send OTP codes and magic links through your own transports                               |
@@ -185,11 +185,17 @@ The same `/auth` routes serve two contracts:
 itself, so it works on any route, and it does not refresh. `auth.Authenticate(r)` runs the same
 check without answering the request (and without the cross-site check below).
 
-While cookies are `SameSite=None`, a state-changing request `RequireAuth` admits on the cookie from
-another site (`Sec-Fetch-Site: cross-site`, or an `Origin` outside `AllowedOrigins`) answers 403
-`cross_site_request_blocked`. The auth routes only accept JSON request bodies (`application/json`
-or a `+json` type); anything else answers 415 `unsupported_media_type`. The frontend SDKs already
-send JSON.
+A state-changing request on the auth routes, or one `RequireAuth` admits on the cookie, is checked
+for a cross-site origin whatever the `SameSite` setting, because a sibling subdomain is same-site
+and a `Lax` cookie still rides its requests. An `Origin` of `null`, `Sec-Fetch-Site: cross-site`, or
+a `Sec-Fetch-Site` value the check does not know answers 403 `cross_site_request_blocked`. A
+`Sec-Fetch-Site: same-site` request, or one without `Sec-Fetch-Site` that carries an `Origin`, needs
+that `Origin` on `AllowedOrigins` when it is set, or naming the request's `Host` when it is not.
+Behind a proxy that rewrites `Host`, set `AllowedOrigins`. Before v0.7.0 `CookieSameSite` defaulted
+to `None` (`Lax` with `InsecureCookies`).
+
+The auth routes only accept JSON request bodies (`application/json` or a `+json` type); anything
+else answers 415 `unsupported_media_type`. The frontend SDKs already send JSON.
 
 See [Bearer Transport For Native Clients](/build/server-sdks#bearer-transport-for-native-clients)
 for the full contract, which every adapter shares.

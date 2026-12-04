@@ -120,8 +120,8 @@ export const DELETE = (request: Request) => seamless().DELETE(request)
 | `basePath`               | `/auth`                        | Where the catch-all route is mounted                      |
 | `cookieDomain`           | none                           | Domain attribute for the auth cookies                     |
 | `cookieSecure`           | `true`                         | Set `false` only for local HTTP development               |
-| `cookieSameSite`         | `none` when secure, else `lax` | SameSite policy                                           |
-| `allowedOrigins`         | none                           | Origin allowlist for browsers without `Sec-Fetch-Site`    |
+| `cookieSameSite`         | `lax` (from 0.11.0)            | SameSite policy; set `none` for a browser app on another site |
+| `allowedOrigins`         | none (the `Origin` must match `Host`) | Origins allowed to make same-site or metadata-free state-changing requests; see [the guard](/build/server-sdks#cross-site-request-guard) |
 | `accessCookieName`       | `seamless-access`              | Session cookie name                                       |
 | `registrationCookieName` | `seamless-ephemeral`           | Registration cookie name                                  |
 | `refreshCookieName`      | `seamless-refresh`             | Refresh cookie name                                       |
