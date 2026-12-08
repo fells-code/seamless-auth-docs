@@ -18,14 +18,14 @@ is held to the same conformance suite as the Express, Fastify, Python, and Rust 
 languages see [Server SDKs And Adapters](/build/server-sdks).
 
 Source: [fells-code/seamless-auth-go](https://github.com/fells-code/seamless-auth-go). Current
-release: `v0.7.0` (pre-1.0, so the public API may change between minor versions).
+release: `v0.8.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
 ## Install
 
 ```bash
-go get github.com/fells-code/seamless-auth-go@v0.7.0
+go get github.com/fells-code/seamless-auth-go@v0.8.0
 ```
 
 It needs Go 1.22 or later. The package name is `seamlessauth`.
@@ -134,7 +134,7 @@ already has them in `.env`.
 | --------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `Audience`                                    | `AuthServerIssuer`                       | Expected `aud` of the auth API's tokens                                                  |
 | `CookieDomain`                                | none                                     | Cookie `Domain`                                                                          |
-| `InsecureCookies`                             | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
+| `InsecureCookies`                             | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`. Also allows placeholder secrets and an `http` `AuthServerURL` on a host that is not loopback |
 | `CookieSameSite`                              | `Lax` (from v0.7.0)                      | Cookie `SameSite`; set `None` for a browser app on another site                         |
 | `AllowedOrigins`                              | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `AccessCookieName`, `RefreshCookieName`       | `seamless-access`, `seamless-refresh`    | Session cookie names                                                                     |
@@ -216,7 +216,20 @@ and [React Native](/build/react-native-sdk). Browser requests to your own protec
 
 | `seamless-auth-go` | Auth API                                                  | Go    |
 | ------------------ | --------------------------------------------------------- | ----- |
+| v0.8.0             | v0.18.0 or later (permission guards: v0.23.0 or later)    | 1.22+ |
 | v0.7.0             | v0.18.0 or later (permission guards: v0.23.0 or later)    | 1.22+ |
+
+v0.8.0 checks its settings at setup. `New` refuses an `http` `AuthServerURL` on a host that is not
+loopback (`localhost`, `127.0.0.0/8`, `::1`) unless `InsecureCookies` is set, so serve the auth API
+over https in production. It also refuses invalid cookie names and domains. `Adapter.RequireRole`
+and `Verifier.RequireRole` now return `(middleware, error)`, and refuse an empty role list:
+
+```go
+requireReports, err := auth.RequireRole("admin", "reports:read")
+if err != nil {
+	log.Fatal(err)
+}
+```
 
 v0.7.0 changes the cross-site defaults: `CookieSameSite` defaults to `Lax`, and without
 `AllowedOrigins` a state-changing request's `Origin` must name the request's `Host`. If your frontend
