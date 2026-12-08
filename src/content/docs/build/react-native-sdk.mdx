@@ -238,10 +238,32 @@ was issued. Re-check when the app returns to the foreground, since the mail app 
 link was tapped.
 
 To open the link in the app rather than the browser, associate your web domain with the app
-(universal links on iOS, app links on Android) and route `/verify-magiclink` to a screen that
-calls `client.verifyMagicLink(token)` and then `client.checkMagicLink()`. The second call
-succeeds only in the app that asked for the link, since that is where the ephemeral token lives;
-a cold-started app confirms the link for whichever device is waiting and should say so.
+(universal links on iOS, app links on Android), or use the app's own scheme, and route
+`/verify-magiclink` to a screen that finishes the sign-in. From auth API 0.24.0 the link is
+`<target>?token=<token>#code=<code>`, and only a confirm that carries the code signs in. Read the
+full incoming URL from `Linking.getInitialURL()` and the `Linking` `url` event, which keep the
+fragment; route parameters (expo-router's `useLocalSearchParams`, for example) carry only the
+query, so the code is lost there:
+
+```ts
+const { token, code } = parseMagicLinkUrl(url)
+const result = await verifyMagicLinkSignIn({ client, token, code })
+
+if (result.status === 'verified') {
+  await client.checkMagicLink()
+} else if (result.status === 'confirmation-required') {
+  // Ask the person, then: confirmMagicLinkSignIn({ client, token, code })
+}
+```
+
+`verifyMagicLinkSignIn` confirms at once in the app that asked for the link, since that is where
+the ephemeral token lives. A cold-started app gets `confirmation-required` and approves the link
+for whichever device is waiting, and should say so. These helpers need `@seamless-auth/react-native`
+0.6.0 or later.
+
+A link to the app's own scheme, such as `myapp://auth`, must be listed in
+`magic_link_redirect_uris`, and the auth API sends it by direct messaging from 0.25.0 (see
+[Native-App Magic Links](/reference/system-config#native-app-magic-links)).
 [Mobile Passkeys](/build/mobile-passkeys) covers the association files, which the two features
 share.
 

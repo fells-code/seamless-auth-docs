@@ -67,6 +67,13 @@ map of the auth server surface as it exists in the source repo today.
 `/registration/phone` and `/registration/phone/verify` require an access token. The OTP is sent
 only when the phone is new or not yet verified.
 
+From auth API 0.25.0 a phone number is unique only once verified. `POST /registration/phone` sends
+a code whether or not another account holds the number and never answers `409`; it is also limited
+per destination number, at four times `flow_rate_limits.otp.perIdentity` per window.
+`POST /registration/phone/verify` and `POST /otp/verify-phone-otp` answer
+`409 { "error": "Phone number in use" }` when another account has already verified the number.
+Before 0.25.0, `POST /registration/phone` answered `409` for a number another account held.
+
 ---
 
 ## OTP
@@ -84,6 +91,12 @@ only when the phone is new or not yet verified.
 
 These routes use ephemeral auth state during in-progress auth flows.
 
+From auth API 0.25.0 each code belongs to the attempt that requested it: the pre-auth token's
+attempt, or the access session. A code verifies only on that attempt, and only while the account
+still holds the address it was sent to. Sending again on the same attempt replaces only that
+attempt's code. A client that starts a new attempt, such as a second `POST /login`, sends a new
+code on it. Every verify failure answers `401 { "error": "Not allowed" }` (from 0.24.0).
+
 ---
 
 ## WebAuthn
@@ -94,6 +107,11 @@ These routes use ephemeral auth state during in-progress auth flows.
 | `POST` | `/webauthn/register/finish` | Finish passkey registration |
 | `POST` | `/webauthn/login/start`     | Start passkey login         |
 | `POST` | `/webauthn/login/finish`    | Finish passkey login        |
+
+From auth API 0.25.0, `POST /webauthn/login/start` and `POST /webauthn/login/finish` are limited
+to 10 requests per sign-in attempt and ten times `flow_rate_limits.otp.perIp` (100 by default) per
+address in each `flow_rate_limits` window. A start that matches no credential on the account is
+recorded as `webauthn_login_failed` and does not count toward account lockout.
 
 Registration start accepts `requestPrf=true` or `requirePrf=true` query flags. Assertion start can
 accept an optional PRF request body. The auth server verifies the passkey assertion but does not
@@ -125,11 +143,20 @@ its `attachment` query asks for a kind the policy's pinned `attachment` excludes
 
 ## Magic Links
 
-| Method | Path                        | Purpose                    |
-| ------ | --------------------------- | -------------------------- |
-| `GET`  | `/magic-link`               | Request a magic login link |
-| `GET`  | `/magic-link/check`         | Poll for confirmation      |
-| `GET`  | `/magic-link/verify/:token` | Verify a magic link token  |
+| Method | Path                                | Purpose                                                    |
+| ------ | ----------------------------------- | ---------------------------------------------------------- |
+| `POST` | `/magic-link`                       | Request a magic login link (`GET` is deprecated)           |
+| `GET`  | `/magic-link/check`                 | Poll for confirmation from the requesting device           |
+| `GET`  | `/magic-link/verify/:token`         | Look up a link; answers `409 confirmation_required`        |
+| `POST` | `/magic-link/verify/:token/confirm` | Complete the sign-in with `{ "code" }` from the link fragment |
+
+From auth API 0.24.0 the emailed link is `<target>?token=<token>#code=<code>`.
+`GET /magic-link/verify/:token` never signs in: it answers `409 confirmation_required` with a
+`sameDevice` boolean. `POST /magic-link/verify/:token/confirm` with the code completes it, and a
+wrong code spends the link. Confirm without asking when `sameDevice` is true. A `redirectUri` on
+the request must match `magic_link_redirect_uris` exactly, or be the `/verify-magiclink` page on
+`frontend_url` or a configured origin. From 0.25.0, `GET /magic-link/check` allows 300 requests per
+attempt per `flow_rate_limits` window, enough to poll every few seconds for the life of a link.
 
 ---
 
@@ -182,6 +209,12 @@ These routes require an authenticated access session. TOTP step-up completion is
 | `POST`   | `/users/credentials` | Update credential metadata                |
 | `DELETE` | `/users/credentials` | Delete a credential                       |
 | `DELETE` | `/users/delete`      | Delete the authenticated user             |
+
+`DELETE /users/credentials` needs a fresh step-up (auth API 0.24.0). From 0.25.0, removing a
+passkey signs out every other session on the account, each revoked with the reason
+`credential_deleted`, and keeps the session that made the request. The `credentials_deleted` audit
+event records how many sessions were ended. Access tokens a server adapter verifies locally last
+until they expire.
 
 ---
 
@@ -323,6 +356,36 @@ These endpoints are especially important for the admin dashboard.
 | `GET`  | `/internal/auth-events/grouped`     | Grouped auth event summaries |
 | `GET`  | `/internal/security/anomalies`      | Suspicious activity feed     |
 | `GET`  | `/internal/metrics/dashboard`       | Dashboard summary metrics    |
+| `GET`  | `/internal/metrics/lifetime`        | Lifetime totals (from 0.25.0) |
+
+Every internal route needs an admin read role.
+
+`GET /internal/metrics/lifetime` returns totals that database triggers keep as rows are written,
+so audit retention and deleted users do not lower them:
+
+```json
+{
+  "countedSince": "2026-01-14T09:30:00.000Z",
+  "usersCreated": 1240,
+  "loginSuccess": 18302,
+  "loginFailed": 611,
+  "successRate": 0.9677,
+  "otpUsage": 4120,
+  "passkeyUsage": 13780,
+  "events": 96233
+}
+```
+
+`countedSince` is the earliest row any total covers, and `null` before anything is counted. Totals
+start from the rows present when the migration runs, so a deployment that pruned audit events
+before upgrading sees a later date than its first day. `successRate` is
+`loginSuccess / (loginSuccess + loginFailed)`, or `0` with nothing to measure.
+
+From 0.25.0, `GET /internal/security/anomalies` leaves out ordinary sign-in friction: a failure
+whose attempt succeeded after no more than two failures, and the decoy `login_failed` for an
+unknown identifier when the same email or phone is registered within 10 minutes. Attempts that
+never succeed, failures with no attempt id, and attempts with three or more failures are listed in
+full. `total` follows the same rules, and every event is still recorded.
 
 ---
 

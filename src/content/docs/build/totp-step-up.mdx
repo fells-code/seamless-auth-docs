@@ -126,6 +126,17 @@ That route requires:
 If step-up is missing or stale, the auth API returns `403` with `error: "step_up_required"` and the
 current freshness status.
 
+From auth API 0.24.0, a step-up accepts only a passkey or authenticator app enrolled before the
+session signed in. One added during the session works from the next sign-in: `/totp/verify-mfa`
+answers `401 step_up_unavailable` for an app that is too new, and `/step-up/webauthn/start` leaves
+out passkeys that are too new. Ask the user to sign in again when you get `step_up_unavailable`.
+
+Enrolling a passkey or authenticator app, registering a phone and generating recovery codes need
+a fresh step-up (`403 step_up_required`) when the account has such a factor from before the
+sign-in. Otherwise they need a sign-in from the last five minutes, and answer
+`403 reauthentication_required` after that; ask the user to sign in again. Recovery sessions are
+exempt. `DELETE /users/credentials` always needs a fresh step-up.
+
 ---
 
 ## Step 3: Read Step-Up Status

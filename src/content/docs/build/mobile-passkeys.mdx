@@ -27,7 +27,8 @@ Relying party domain      RPID on the auth server, e.g. app.example.com
 ```
 
 The same association also gives you universal links, so a magic link emailed as
-`https://app.example.com/verify-magiclink?token=...` opens the app.
+`https://app.example.com/verify-magiclink?token=...#code=...` opens the app. Read the code from the
+fragment as [React Native SDK](/build/react-native-sdk) describes.
 
 ---
 
