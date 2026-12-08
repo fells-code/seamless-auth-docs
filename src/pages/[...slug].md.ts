@@ -1,5 +1,6 @@
 import type { APIRoute, GetStaticPaths } from 'astro'
 import { getCollection, type CollectionEntry } from 'astro:content'
+import { expandMarkdownSource } from '../releases.mjs'
 
 export const getStaticPaths = (async () => {
   const docs = await getCollection('docs')
@@ -7,10 +8,11 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths
 
 // The MDX source as Markdown: component imports are dropped, and the few
-// components a page uses (Aside, Card, Image) stay as readable tags.
+// components a page uses (Aside, Card, Image) stay as readable tags. Release tokens
+// such as %%version:express%% become the versions in src/data/releases.json.
 function toMarkdown(doc: CollectionEntry<'docs'>): string {
   let inFence = false
-  const body = (doc.body ?? '')
+  const body = expandMarkdownSource(doc.body ?? '')
     .split('\n')
     .filter((line) => {
       if (/^(```|~~~)/.test(line)) inFence = !inFence

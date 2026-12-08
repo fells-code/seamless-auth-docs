@@ -35,7 +35,7 @@ npm run lint
 npm run build
 ```
 
-`npm run check:matrix` checks the package compatibility matrix against the published versions. It also runs weekly in CI.
+Current package versions live in `src/data/releases.json`; pages refer to them with tokens such as `%%version:express%%`, expanded at build time by `src/releases.mjs`. After a release, run `npm run releases:update` and commit the data file. `npm run check:releases` compares the file with npm, GitHub Releases, the Go module proxy, PyPI and crates.io; it also runs weekly in CI. `npm run lint` checks that every token in the docs resolves.
 
 ## Layout
 

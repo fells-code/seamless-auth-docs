@@ -57,12 +57,11 @@ The generated stack supports two main auth shapes.
 
 ### Docker image mode
 
-The auth service runs from:
-
-Please note the version number is per CLI release, so it may change in the future.
+The auth service runs from the image tag the CLI release pins, followed by the image digest.
+`seamless-cli` %%scaffold:cli%% writes:
 
 ```yaml
-image: ghcr.io/fells-code/seamless-auth-api:v0.5.0
+image: ghcr.io/fells-code/seamless-auth-api:v%%scaffold:api%%@sha256:...
 ```
 
 ### Local source mode
@@ -79,10 +78,11 @@ If the dashboard is included, it can be wired in two ways.
 
 ### Image mode
 
-Please note the version number is per CLI release, so it may change in the future.
+The dashboard runs from the image tag the CLI release pins, followed by the image digest.
+`seamless-cli` %%scaffold:cli%% writes:
 
 ```yaml
-image: ghcr.io/fells-code/seamless-auth-admin-dashboard:v0.3.0
+image: ghcr.io/fells-code/seamless-auth-admin-dashboard:v%%scaffold:dashboard%%@sha256:...
 ```
 
 ### Source mode

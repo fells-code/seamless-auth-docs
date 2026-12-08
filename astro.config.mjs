@@ -3,6 +3,7 @@ import starlight from '@astrojs/starlight'
 import sitemap from '@astrojs/sitemap'
 import starlightLlmsTxt from 'starlight-llms-txt'
 import { llmsDetails, pagesBySection } from './src/llms.mjs'
+import { viteReleases } from './src/releases.mjs'
 
 const site = 'https://docs.seamlessauth.com'
 
@@ -36,6 +37,10 @@ export default defineConfig({
     '/docs/operate/CLI': '/operate/cli',
     '/docs/operate/dockerEnv': '/operate/dockerenv',
     '/docs/understand/authEvents': '/understand/authevents',
+  },
+  vite: {
+    // Current versions come from src/data/releases.json; see src/releases.mjs.
+    plugins: [viteReleases()],
   },
   integrations: [
     starlight({
