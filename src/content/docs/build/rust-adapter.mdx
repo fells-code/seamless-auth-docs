@@ -17,7 +17,7 @@ is held to the same conformance suite as the Express, Fastify, Go, and Python ad
 languages see [Server SDKs And Adapters](/build/server-sdks).
 
 Source: [fells-code/seamless-auth-rust](https://github.com/fells-code/seamless-auth-rust). Current
-release: `0.7.0` (pre-1.0, so the public API may change between minor versions).
+release: `0.8.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
@@ -121,7 +121,9 @@ The builder also has:
 | -------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `audience`                             | the issuer                               | Expected `aud` of the auth API's tokens                                                  |
 | `cookie_domain`                        | none                                     | Cookie `Domain`                                                                          |
-| `insecure_cookies`                     | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
+| `insecure_cookies`                     | `false`                                  | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`. Also allows placeholder secrets and an `http://` auth server URL |
+| `allow_insecure_auth_server`           | `false`                                  | Accepts an `http://` auth server URL on a host that is not loopback, for an API on a private network you trust (from 0.8.0) |
+| `http_timeout`                         | 15 seconds                               | Limit on each call to the auth API (from 0.8.0)                                          |
 | `same_site`                            | `Lax` (from v0.7.0)                      | Cookie `SameSite`; set `None` for a browser app on another site                         |
 | `allowed_origins`                      | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `session_cookie_names`                 | `seamless-access`, `seamless-refresh`    | Session cookie names                                                                     |
@@ -207,7 +209,15 @@ and [React Native](/build/react-native-sdk). Browser requests to your own protec
 
 | `seamless-auth` (crates.io) | Auth API                                               | Rust  | Axum |
 | --------------------------- | ------------------------------------------------------ | ----- | ---- |
+| 0.8.0                       | v0.18.0 or later (permission guards: v0.23.0 or later) | 1.88+ | 0.8  |
 | 0.7.0                       | v0.18.0 or later (permission guards: v0.23.0 or later) | 1.88+ | 0.8  |
+
+0.8.0 refuses an `http://` auth server URL on a host that is not loopback unless
+`insecure_cookies` or `allow_insecure_auth_server` is set, since the service token travels on it.
+Every outbound request refuses redirects and has a timeout. `configure_http_client` configures the
+client builder; the adapter applies its own redirect policy afterwards, so a finished
+`reqwest::Client` is not accepted. The JWKS cache caps how long a stale key set is used and refuses
+an `http` JWKS URI under an `https` issuer.
 
 0.7.0 changes the cross-site defaults: `same_site` defaults to `Lax`, and without `allowed_origins` a
 state-changing request's `Origin` must name the request's `Host`. If your frontend is on another

@@ -160,7 +160,19 @@ Admins can revoke sessions through:
 | `DELETE` | `/admin/sessions/:userId/revoke-all` | Revoke all sessions for one user |
 
 When revoked, the session can no longer be used, `revokedAt` is set, and `revokedReason` may be
-recorded.
+recorded. Revoking a session by ID revokes its whole refresh chain from that row (auth API 0.24.0),
+so a session that rotated after it was listed is revoked too.
+
+The auth API also ends sessions on its own:
+
+- **Removing a passkey** with `DELETE /users/credentials` ends every other session on the account,
+  with the reason `credential_deleted`, and keeps the session that removed it (auth API 0.25.0). A
+  passkey is usually removed because its device is lost.
+- **The concurrent session cap** (`max_concurrent_sessions`) evicts the sign-in that started first
+  when a new one would go over it, with the reason `concurrent_session_limit` (auth API 0.25.0
+  counts by sign-in, not by session row).
+
+Access tokens a server adapter verifies locally against JWKS stay valid until they expire.
 
 ---
 

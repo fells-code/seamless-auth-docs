@@ -102,6 +102,18 @@ one.
 | `TOTP_SECRET_ENCRYPTION_KEY`  | Production, once TOTP is used        | Encryption key for TOTP secrets at rest                        |
 | `OAUTH_STATE_SECRET`          | Production, once OAuth is configured | Signing secret for OAuth state                                 |
 | `BREAK_GLASS_EMAILS`          | No                                   | Comma-separated admin emails exempt from sign-in policy (v0.20) |
+| `AUDIT_CHAIN_KEY`             | Recommended in production            | HMAC key that signs the audit chain head, so a head moved back over deleted events fails the integrity check (v0.24). Set the same value on every instance |
+| `LOGIN_RESPONSE_FLOOR_MS`     | No (default `250`)                   | Minimum time `POST /login`, `POST /registration/register` and every route taking a pre-auth token take. Raise it above your slowest mail or SMS send |
+| `REFRESH_REPLAY_WINDOW_SECONDS` | No (default `5`)                   | How long after a rotation the rotated refresh token is answered with the same successor, up to three times (v0.24). At most `60`; `0` turns it off |
+
+With `NODE_ENV=production`, auth API 0.24.0 and later refuse to start when
+`SEAMLESS_SERVICE_TOKEN` (or `API_SERVICE_TOKEN`) is shorter than 32 bytes or is a published default
+or placeholder, such as `GRAB_FROM_SEAMLESS_AUTH_PORTAL_DEV`. Generate one with
+`openssl rand -base64 48` and set it on the API and every server adapter.
+
+Set `AUDIT_CHAIN_KEY` before the migrations run so they sign the head, or sign it once afterwards
+with `node dist/scripts/sealAuditHead.js`, and again after rotating the key. Production warns at
+boot while it is unset.
 
 From auth API v0.20 none of these falls back to the service token. With `NODE_ENV=production` the
 server refuses to start without `REFRESH_TOKEN_LOOKUP_SECRET` and `DECOY_SUBJECT_SECRET`, without
@@ -156,6 +168,29 @@ Example provider configs reference secrets by name:
 
 `GOOGLE_CLIENT_SECRET` belongs in the deployed environment or secret manager, not in
 `OAUTH_PROVIDERS` or `system_config`.
+
+### Secret Host Pinning
+
+Configuration names the env var a secret lives in, and also the host the secret is sent to: an
+OAuth provider's token endpoint receives its `clientSecretEnv` value, and an OTLP audit sink's
+endpoint receives every `headersFromEnv` value. From auth API 0.25.0, pin each such secret to the
+hosts it belongs to, so an administrator account cannot send it anywhere else:
+
+| Variable       | Purpose                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `<NAME>_HOSTS` | Comma-separated hosts the secret in `<NAME>` may be sent to, compared without case or a trailing dot. Bare host names, no scheme or port; any port on a listed host is allowed. A pin that lists no host allows none |
+
+```bash
+GOOGLE_CLIENT_SECRET_HOSTS=oauth2.googleapis.com
+DD_AUDIT_SINK_SECRET_HOSTS=http-intake.logs.datadoghq.com
+```
+
+Pinning is recommended in production for every `*_CLIENT_SECRET` and every `*_AUDIT_SINK_SECRET`
+used as an OTLP header. The pin is checked when a provider or sink is written and again before each
+token exchange or send, and a provider or sink that would send the secret elsewhere is refused. A
+provider configured with only an `issuer` is checked once discovery finds its token endpoint. An
+unpinned secret is still sent, and production logs a warning naming its variable the first time it
+is used.
 
 ---
 

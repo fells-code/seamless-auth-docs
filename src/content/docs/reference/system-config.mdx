@@ -157,14 +157,14 @@ The auth API logs system config reads, updates, and validation errors as auth ev
 | `access_token_ttl`               | `ACCESS_TOKEN_TTL`               | duration           | Access token and access cookie TTL                     |
 | `refresh_token_ttl`              | `REFRESH_TOKEN_TTL`              | duration           | Refresh cookie TTL                                     |
 | `session_idle_ttl` | `SESSION_IDLE_TTL` | duration | How long a session may go without a refresh |
-| `max_concurrent_sessions` | `MAX_CONCURRENT_SESSIONS` | positive integer or `null` | Sessions one user may hold at once; `null` is no cap |
+| `max_concurrent_sessions` | `MAX_CONCURRENT_SESSIONS` | positive integer or `null` | Sign-ins one user may hold at once; `null` is no cap. At the cap, the sign-in that started first is evicted |
 | `rate_limit`                     | `RATE_LIMIT`                     | number             | Request rate limit value                               |
 | `delay_after`                    | `DELAY_AFTER`                    | number             | Slowdown threshold                                     |
 | `flow_rate_limits` | `FLOW_RATE_LIMITS` | JSON object | Per-IP and per-identity limits on OTP, magic-link, and OAuth starts |
 | `rpid`                           | `RPID`                           | string             | WebAuthn relying party ID                              |
 | `origins`                        | `ORIGINS`                        | URL array          | WebAuthn allowed browser origins                       |
 | `frontend_url`                   | `FRONTEND_URL`                   | URL                | Sign-in and magic-link base URL; else `origins[0]`     |
-| `magic_link_redirect_uris` | `MAGIC_LINK_REDIRECT_URIS` | URL array | Exact-match magic-link destinations; empty falls back to `origins` |
+| `magic_link_redirect_uris` | `MAGIC_LINK_REDIRECT_URIS` | URL array | Exact-match magic-link destinations, app schemes included; see [Magic Link Destinations](#magic-link-destinations) |
 
 Built-in defaults exist for:
 
@@ -384,6 +384,17 @@ per-identity limit.
 Every value is a positive integer. A limit change takes effect on the next request; a
 `windowSeconds` change starts fresh counters.
 
+Some routes have fixed limits that count in the same window:
+
+| Route                                                       | Limit per window                                              | From   |
+| ----------------------------------------------------------- | ------------------------------------------------------------- | ------ |
+| `POST /registration/phone`                                  | Four times `otp.perIdentity` per destination number           | 0.25.0 |
+| `POST /webauthn/login/start`, `POST /webauthn/login/finish` | 10 per sign-in attempt, and ten times `otp.perIp` per address | 0.25.0 |
+| `GET /magic-link/check`                                     | 300 per sign-in attempt                                       | 0.25.0 |
+
+No limit spans all of an account's attempts, since a pre-auth token comes from an address alone and
+a stranger could spend such a cap to block the owner.
+
 Mobile carriers put many subscribers behind one public address, so a deployment that serves
 native apps usually raises the `perIp` values and leaves `perIdentity` alone. See
 [Mobile Passkeys](/build/mobile-passkeys#rate-limits-behind-carrier-nat).
@@ -520,13 +531,46 @@ See [Auth API Routes](/reference/auth-api-routes#webauthn) for the registration 
 
 ---
 
+## Magic Link Destinations
+
+A magic link request may name a `redirectUri`. From auth API 0.24.0 it must match an entry in
+`magic_link_redirect_uris` exactly. With the list empty, the only accepted value is the
+`/verify-magiclink` page on `frontend_url` or a configured origin, spelled exactly with no query.
+List every other destination, such as a mobile landing page:
+
+```json
+{
+  "magic_link_redirect_uris": [
+    "https://app.example.com/verify-magiclink",
+    "https://app.example.com/mobile/verify-magiclink",
+    "myapp://auth"
+  ]
+}
+```
+
+### Native-App Magic Links
+
+An entry with an app's own scheme, such as `myapp://auth`, sends the link straight to a native app.
+From auth API 0.25.0 the API passes the schemes in `magic_link_redirect_uris` to its direct
+messaging, which otherwise sends only `http:` and `https:` links. Before 0.25.0 such a link was
+accepted and then failed to send.
+
+An entry whose scheme a browser or mail client handles itself, such as `javascript:`, `data:` or
+`file:`, is left out with a warning, and links to it are not sent. The app reads the token from
+the query and the code from the fragment; see [React Native SDK](/build/react-native-sdk).
+
+---
+
 ## Runtime Cache
 
 `seamless-auth-api` caches system config in process and invalidates the cache after a successful
 `PATCH /system-config/admin`.
 
-If you edit the `system_config` table outside the API, expect existing processes to keep cached
-values until they reload or the cache expires.
+From auth API 0.24.0, every instance compares a hash of the stored `system_config` rows with its
+cached copy at most once a second and reloads when they differ, so a change made on one instance,
+or by a direct edit of the `system_config` table, takes effect everywhere within about a second.
+If that check cannot reach the database, the config read fails instead of serving a copy it cannot
+show is current. Before 0.24.0, other instances kept their cached copy for up to five minutes.
 
 ---
 

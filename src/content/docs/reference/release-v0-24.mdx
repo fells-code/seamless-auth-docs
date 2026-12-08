@@ -1,0 +1,230 @@
+---
+title: 'v0.24 Release Notes'
+description: 'What changed in Seamless Auth v0.24: magic links confirmed with a code, stricter step-up, refresh replay window, protected audit chain, OpenID Provider contract 4, breaking changes and upgrade steps.'
+sidebar:
+  order: 7
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+v0.24 is a security release. It closes the findings of the review that followed v0.23: magic
+links need a code only the reader's browser sees, step-up and factor enrollment are stricter,
+pre-auth endpoints answer the same whether or not an account exists, refresh token reuse is
+caught at any age, and the audit chain head can no longer be moved back.
+
+It shipped as auth API 0.24.0 on 2026-11-27, with patch releases 0.24.1, 0.24.2 and 0.24.3 up to
+2026-12-03. Run 0.24.3, or move on to [v0.25](/reference/release-v0-25). The releases that go with
+it are the OpenID Provider 0.5.0 (0.5.1 is the patch to run), the shared types 0.41.0, the server
+adapters (core and Express 0.27.0, Fastify 0.18.0, Next.js 0.11.0), the Go, Python and Rust
+adapters 0.7.0, the browser and mobile SDKs (`@seamless-auth/client` 0.11.0, `react` 0.21.0,
+`angular` 0.6.0, `vue` 0.5.0, `svelte` 0.5.0, `react-native` 0.6.0), the CLI 0.30.4 and 0.30.5,
+and the starter templates v0.22.2 and v0.23.0. The versions that go together are in the
+[Compatibility Matrix](/build/ecosystem#compatibility-matrix). Full details are in each package's
+changelog and GitHub release.
+
+<Aside type="caution" title="Read the breaking changes first">
+  v0.24 changes how magic links complete, which factors can step a session up, and what several
+  pre-auth endpoints answer. Release the client changes before the API. Every change that can
+  refuse a request that used to pass is in [Breaking Changes](#breaking-changes).
+</Aside>
+
+<Aside type="caution" title="The console on 0.24.x cannot finish a magic link">
+  The console served at `/console` by auth API 0.24.x is dashboard v0.14.0, which confirms a magic
+  link without the code. A link opened on the requesting device shows the other-device prompt, and
+  approving it fails with `400`. Sign in to the console with a passkey or a one-time code, or upgrade
+  to auth API 0.25.0, which serves dashboard v0.15.0. A dashboard you deploy yourself needs v0.15.0
+  too.
+</Aside>
+
+---
+
+## Magic Links
+
+- **A code in the link fragment.** The emailed link is now `...?token=<token>#code=<code>`. The
+  fragment is never sent to a server, so a link recorded in a server or proxy log cannot complete
+  the sign-in.
+- **Opening a link no longer signs in.** `GET /magic-link/verify/:token` always answers
+  `409 confirmation_required`, with a `sameDevice` boolean. Only
+  `POST /magic-link/verify/:token/confirm` with the JSON body `{ "code": "<code>" }` completes the
+  sign-in. It answers `400` without the code, and a wrong code spends the link. Clients confirm
+  without asking when `sameDevice` is true, and ask the reader to approve otherwise.
+- **SDK support.** `@seamless-auth/client` 0.11.0 adds `parseMagicLinkUrl`, `takeMagicLinkParams`
+  and `verifyMagicLinkSignIn`, and `confirmMagicLink(token, code)`. The bundled verify screens in
+  React 0.21.0, Angular 0.6.0, Vue 0.5.0 and Svelte 0.5.0 read the code, strip the link from the
+  address bar, and confirm at once on the requesting device. React Native 0.6.0 re-exports the
+  helpers; read the incoming link with `Linking`, which keeps the fragment. These releases keep
+  working against older APIs, which ignore the code.
+- **Exact redirect URIs.** `redirectUri` on `POST /magic-link` is no longer accepted on its origin
+  alone. With `magic_link_redirect_uris` empty, the only accepted value is the `/verify-magiclink`
+  page on `frontend_url` or a configured origin, spelled exactly with no query. Any other path, a
+  mobile landing page included, has to be listed in
+  [`magic_link_redirect_uris`](/reference/system-config#config-keys).
+- **External delivery.** A caller that builds its own URL from `delivery.token` switches to
+  `delivery.magicLinkUrl`, which carries the code.
+
+## Sign-In And Enrollment
+
+- **Step-up needs a factor from before the sign-in.** A passkey or authenticator app added during
+  a session can step up the next session, not this one. `/totp/verify-mfa` answers
+  `401 step_up_unavailable` for an app that is too new, and `/step-up/webauthn/start` leaves out
+  passkeys that are too new.
+- **Enrollment asks for step-up.** Adding a passkey or authenticator app, registering a phone and
+  generating recovery codes need a fresh step-up (`403 step_up_required`) when the account already
+  has a passkey or authenticator app enrolled before the session signed in. Otherwise they need a
+  sign-in from the last five minutes (`403 reauthentication_required`). Recovery sessions are
+  exempt. `DELETE /users/credentials` needs a fresh step-up. See
+  [How To Use TOTP And Step-Up](/build/totp-step-up).
+- **The same answer whether or not an account exists.** `POST /registration/register` for an
+  address that belongs to a verified account answers as a new, unclaimed sign-up and sends the
+  owner nothing. Every route that takes a pre-auth token, and `/registration/register`, is held to
+  `LOGIN_RESPONSE_FLOOR_MS` (default `250`), success or failure. The four OTP verify routes answer
+  every failure with `401 { "error": "Not allowed" }`, and `GET /magic-link/check` from another
+  device answers `204` instead of `403`.
+- **Pre-auth tokens keep the attempt's expiry.** A token re-minted within an attempt, by an OTP
+  resend for example, expires when the attempt's first token did, five minutes after `/login` or
+  `/registration/register`.
+- **Stronger recovery codes.** Self-service recovery email codes are six letters and phone codes
+  eight digits. Each account may spend ten wrong recovery codes per channel in any 24 hours.
+- **Recovery sessions run the login hooks** when their restriction lifts, after the user enrolls a
+  passkey or authenticator app.
+
+## Sessions And Refresh
+
+- **Revoking a session revokes its chain.** `DELETE /sessions/:id` and
+  `DELETE /admin/sessions/by-id/:id` revoke from the row given to the head, so a session that
+  rotated after it was listed is revoked too.
+- **Reuse at any age.** A rotated refresh token is treated as reuse however long after its
+  rotation it arrives: `401 refresh_token_reused`, and the chain is revoked.
+- **A refresh replay window.** For `REFRESH_REPLAY_WINDOW_SECONDS` (default `5`, at most `60`, `0`
+  turns it off) after a rotation, the rotated token is answered with the same successor, up to
+  three times, so two adapter instances refreshing at once no longer sign the user out.
+
+## Organizations
+
+Organization role grants are stricter. Except for an instance `admin:write`, nobody can add a role
+to their own membership, and a role granted to someone else can only carry permissions the manager
+holds, and custom claims only if the manager holds that role. Owners are no longer exempt.
+
+Any signed-in user can create an organization and becomes its `owner` and `admin`, so anything
+mapped onto those built-in roles is available to every user. See
+[Breaking Changes](#breaking-changes).
+
+## Audit
+
+- **The chain head is protected.** A database trigger refuses any write to
+  `auth_event_chain_head` outside the audit insert, so deleting the newest events cannot move the
+  head back to hide them. `GET /admin/auth-events/integrity` reports the loss as `head_mismatch`.
+- **A signed head.** With the new optional `AUDIT_CHAIN_KEY`, every insert signs the head, and the
+  integrity check fails a head whose signature is missing (`head_unsigned`) or does not verify.
+  Set the same value on every instance. The report gains `headSigned`.
+- **Free refusals are counted, not audited.** A disallowed origin, an unknown route, and a
+  `POST /refresh` with no token or an unknown one no longer write an audit event each. Each
+  instance logs a summary at most once a minute. Expect far fewer `request_suspicious` rows.
+- **Syslog audit sinks.** RFC 5424 over TLS, next to OTLP. See
+  [How To Stream Audit Events To A SIEM](/operate/stream-audit-events-siem).
+
+## Operations
+
+- **A strong service token in production.** With `NODE_ENV=production`, the API refuses to start
+  when `SEAMLESS_SERVICE_TOKEN` (or `API_SERVICE_TOKEN`) is shorter than 32 bytes or is a published
+  default or placeholder.
+- **Config changes reach every instance in about a second.** Each instance compares a hash of the
+  stored `system_config` rows with its cached copy at most once a second, and reloads when they
+  differ. See [Runtime Cache](/reference/system-config#runtime-cache).
+- **Idle delivery loops poll slowly** (0.24.1). With no webhook endpoint and no enabled audit sink,
+  the delivery loops read once every 30 seconds instead of every second, so a serverless Postgres
+  can scale down.
+- **First-factor enrollment in one sign-in** (0.24.1). A new user who adds their first passkey can
+  add recovery codes or a phone in the same sign-in again. Only a factor enrolled before the
+  session signed in makes enrollment ask for step-up.
+- **Per-client limits on the provider routes** (0.24.3). The `/oidc/*` routes count each end
+  client on its own, ahead of the shared ceilings. No provider upgrade is required.
+- 0.24.1 also updates locked dependencies to fixed releases, and 0.24.2 only changes conformance
+  mode.
+
+## OpenID Provider
+
+- **Contract 4.** Auth API 0.24.0 and `@seamless-auth/oidc-provider` 0.5.0 speak OpenID Provider
+  contract version 4 (`@seamless-auth/types` 0.41.0): the edge reports each token request's grant,
+  and a refresh as `refresh_token` with the grant it continues. Each refuses to start against a
+  peer on contract 3, so upgrade the two together.
+- **Session exchange only on sign-in.** A `session:exchange` token is signed only for the code the
+  edge consumed in the same token request, at most once. A refresh can no longer mint one.
+- **Rate limits on the edge** (0.5.1). `/authorize`, `/device/auth`, `/request` and `/token` are
+  limited per client address: 120, 30, 120 and 600 a minute per instance by default, set with
+  `RATE_LIMIT_AUTHORIZE`, `RATE_LIMIT_DEVICE_AUTHORIZATION`, `RATE_LIMIT_PUSHED_AUTHORIZATION` and
+  `RATE_LIMIT_TOKEN` (`0` turns one off). IPv6 clients count by /56.
+- **"Sign in again" on step-up.** The hosted step-up page offers it when the API answers
+  `step_up_unavailable`.
+
+## Server Adapters, SDKs, CLI And Templates
+
+- **`SameSite=Lax` by default, and a stricter cross-site guard.** From `@seamless-auth/express`
+  0.27.0, `fastify` 0.18.0, `nextjs` 0.11.0 and the Go, Python and Rust adapters 0.7.0. Without an
+  allow-list, a state-changing request must come from an `Origin` whose host equals `Host`. See
+  [Cookies, Sessions, And Tokens](/reference/cookies-sessions-tokens#cookie-attributes).
+- **Express and Fastify guards verify the cookie's token.** `requireAuth` needs `authServerUrl`
+  and `audience`, verifies the access token inside the session cookie against the auth API's JWKS,
+  and takes roles, permissions and organization from that token alone.
+- **The CLI.** `seamless verify` holds a stack to the v0.24 magic link and step-up contract
+  (0.30.4). New projects scaffold auth API v0.24.3 and templates v0.23.0, and `seamless owner-code`
+  works for an owner who is already verified (0.30.5).
+- **The templates.** v0.23.0 moves the starters to the adapter and SDK releases above, makes the
+  production stage the default Docker build target, runs `npm start` in production mode, and sends
+  security headers and a Content-Security-Policy from the web starters.
+
+---
+
+## Breaking Changes
+
+Check each of these before you upgrade the auth API.
+
+| Change | Who it affects | What to do |
+| ------ | -------------- | ---------- |
+| Magic links complete only through `POST /magic-link/verify/:token/confirm` with `{ "code" }` from the link fragment. `GET /magic-link/verify/:token` always answers `409 confirmation_required` | Every app with magic link sign-in, and links already mailed before the upgrade | Release `@seamless-auth/client` 0.11.0 or later (`react` 0.21.0, `angular` 0.6.0, `vue` 0.5.0, `svelte` 0.5.0, `react-native` 0.6.0) before the API. A custom verify screen reads `code` from the fragment and confirms with it. Links in flight cannot be completed; the user requests another |
+| The console at `/console` (dashboard v0.14.0) cannot confirm a magic link | Admins who sign in to the console by magic link on 0.24.x | Sign in with a passkey or code, or upgrade to auth API 0.25.0 (dashboard v0.15.0) |
+| `redirectUri` on `POST /magic-link` must match exactly | Apps that pass a redirect URI other than `<frontend_url>/verify-magiclink` | List every other destination in `magic_link_redirect_uris` |
+| External delivery callers must use `delivery.magicLinkUrl` | Only callers that build their own link from `delivery.token` | Send `delivery.magicLinkUrl`, which carries the code |
+| Step-up accepts only a factor enrolled before the session signed in, and enrollment needs a fresh step-up or a recent sign-in | Apps that add a passkey or authenticator app from an existing session, then step up with it | On `step_up_required`, run a step-up. On `reauthentication_required` or `step_up_unavailable`, ask the user to sign in again |
+| `DELETE /users/credentials` needs a fresh step-up | Apps that let users remove a passkey | Step up first, then delete |
+| `POST /registration/register` for a verified account answers as an unclaimed sign-up and sends no code | Clients that relied on registration to sign an existing user in | Send existing users to sign-in (`/login`) |
+| Pre-auth routes are held to `LOGIN_RESPONSE_FLOOR_MS` | Deployments whose mail or SMS provider is slower than 250 ms | Raise `LOGIN_RESPONSE_FLOOR_MS` above the slowest real send |
+| OTP verify failures all answer `401 { "error": "Not allowed" }`, and `GET /magic-link/check` from another device answers `204` | Clients that branched on the old status or message | Treat any OTP verify failure the same way. Keep polling on `204` |
+| A rotated refresh token presented after its rotation revokes the chain | Clients that retry an old refresh token | Keep the newest refresh token. Concurrent refreshes within `REFRESH_REPLAY_WINDOW_SECONDS` still succeed |
+| Organization managers can no longer add roles to themselves, and owners are no longer exempt | Organization owners and admins, and anything mapped onto the `owner` or `admin` organization roles | Grant self-service roles through an instance `admin:write`. Move permissions and claims that should be granted deliberately off the built-in roles. Review `organization_member_updated` events whose actor is the member |
+| The API refuses to start in production with a short or placeholder `SEAMLESS_SERVICE_TOKEN` | Production deployments that kept a sample value such as `GRAB_FROM_SEAMLESS_AUTH_PORTAL_DEV` | Set a new token with `openssl rand -base64 48` on the API and every server adapter |
+| OpenID Provider contract 4: the API and `@seamless-auth/oidc-provider` refuse a peer on contract 3 | Deployments that run the OpenID Provider | Upgrade the provider to 0.5.1 together with the API |
+| Express and Fastify `requireAuth` throws without `authServerUrl` and `audience` | Apps on `@seamless-auth/express` 0.27.0 or `fastify` 0.18.0 that built a guard without them | Pass the same `authServerUrl` and `audience` you give the server, plus `authServerIssuer` if set |
+| Cookies default to `SameSite=Lax`, and a cross-origin state-changing request needs an allow-list | Browser apps on another host or site than the adapter | Set `allowedOrigins`. A browser app on another site also sets `cookieSameSite: 'none'` (or the Go, Python or Rust equivalent) |
+
+---
+
+## Upgrading
+
+Coming from v0.22 or earlier, read the [v0.23 Release Notes](/reference/release-v0-23) first.
+
+1. **Release your clients first.** Update browser and mobile apps to `@seamless-auth/client`
+   0.11.0 or later and the matching binding. They keep working against the API you run today.
+2. **Check `SEAMLESS_SERVICE_TOKEN`** in production. If it is shorter than 32 bytes or a sample
+   value, set a new one on the API and every server adapter before you upgrade.
+3. **Optionally set `AUDIT_CHAIN_KEY`** on every instance before the migrations run, so the
+   migration signs the head. Otherwise sign it once afterwards with
+   `node dist/scripts/sealAuditHead.js`.
+4. **Upgrade the auth API** to 0.24.3, or to 0.25.0 with the [v0.25](/reference/release-v0-25)
+   steps. It runs additive migrations on start unless `RUN_MIGRATIONS=false`, among them the magic
+   link code hash, the refresh replay columns and the audit chain head trigger.
+5. **Upgrade the OpenID Provider** to 0.5.1 at the same time, if you run it.
+6. **List magic link destinations** other than `/verify-magiclink` in `magic_link_redirect_uris`.
+7. **Upgrade the server adapters**: `@seamless-auth/express` 0.27.0, `fastify` 0.18.0, `nextjs`
+   0.11.0, or the Go, Python or Rust adapter 0.7.0, and set `allowedOrigins` and the `SameSite`
+   option where the browser app is on another host or site.
+8. **Review organization role mappings** on `owner` and `admin`.
+
+## Not In v0.24
+
+- The console fix for magic links, the lifetime metrics route and the rest of the v0.24 epic's
+  remaining work shipped in [v0.25](/reference/release-v0-25). What was still open then moved to
+  the v0.26 epic
+  ([seamless-auth-api#651](https://github.com/fells-code/seamless-auth-api/issues/651)).
+- Rate limit counters are still per instance
+  ([seamless-auth-api#581](https://github.com/fells-code/seamless-auth-api/issues/581)).

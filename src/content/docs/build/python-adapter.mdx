@@ -18,7 +18,7 @@ managed instance). For Node.js backends see [Server SDKs And Adapters](/build/se
 and Rust see [Go](/build/go-adapter) and [Rust](/build/rust-adapter).
 
 Source: [fells-code/seamless-auth-python](https://github.com/fells-code/seamless-auth-python).
-Current release: `0.7.0` (pre-1.0, so the public API may change between minor versions).
+Current release: `0.8.0` (pre-1.0, so the public API may change between minor versions).
 
 ---
 
@@ -166,7 +166,7 @@ already has them in `.env`.
 | -------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `audience`                                         | the issuer                                | Expected `aud` of the auth API's tokens                                                  |
 | `cookie_domain`                                    | none                                      | Cookie `Domain`                                                                          |
-| `insecure_cookies`                                 | `False`                                   | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`  |
+| `insecure_cookies`                                 | `False`                                   | Drops `Secure`, for local development over plain HTTP on a host other than `localhost`. Also allows placeholder secrets and an `http` `auth_server_url` on a host that is not loopback |
 | `same_site`                                        | `Lax` (from v0.7.0)                       | Cookie `SameSite`; set `None` for a browser app on another site                         |
 | `allowed_origins`                                  | none (the `Origin` must name the request's `Host`) | Origins allowed to make same-site or metadata-free state-changing requests              |
 | `access_cookie_name`, `refresh_cookie_name`        | `seamless-access`, `seamless-refresh`     | Session cookie names                                                                     |
@@ -256,7 +256,13 @@ That is the same for [React](/build/react-sdk), [Angular](/build/angular-sdk),
 
 | `seamless-auth` (PyPI) | Auth API                                               | Python | Frameworks                  |
 | ---------------------- | ------------------------------------------------------ | ------ | --------------------------- |
+| 0.8.0                  | v0.18.0 or later (permission guards: v0.23.0 or later) | 3.11+  | FastAPI 0.115+, Django 5.2+ |
 | 0.7.0                  | v0.18.0 or later (permission guards: v0.23.0 or later) | 3.11+  | FastAPI 0.115+, Django 5.2+ |
+
+0.8.0 refuses an `http` `auth_server_url` on a host that is not loopback (`localhost`, `127.0.0.1`,
+`::1`) unless `insecure_cookies` is set, so serve the auth API over https in production. The
+Django binding checks its settings at startup. The JWKS cache uses a stale key set for at most an
+hour and refuses an `http` `jwks_uri` under an `https` issuer.
 
 0.7.0 changes the cross-site defaults: `same_site` defaults to `Lax`, and without `allowed_origins` a
 state-changing request's `Origin` must name the request's `Host`. If your frontend is on another

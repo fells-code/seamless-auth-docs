@@ -52,7 +52,9 @@ any OIDC app ──► seamless-auth-oidc-provider   (public: OIDC endpoints, ho
   with the provider key set (`OIDC_JWKS_*`) after checking that the user has a live session, that
   the claims match what the session earned, and that the client may use the audience and scopes.
 - **Sign-in is first-party.** The hosted pages sign users in through the edge's own adapter routes
-  (`/auth/*`), the same way any Seamless app does. A provider sign-in is an ordinary session in the
+  (`/auth/*`), the same way any Seamless app does. From edge 0.6.0 the edge serves only the routes
+  the hosted pages call (`HOSTED_AUTH_ROUTES`); admin, internal and account management routes
+  answer 404 on the issuer's origin, so serve them from your own backend's adapter. A provider sign-in is an ordinary session in the
   API's `sessions` table, with every first-party protection applied, and ending that session ends
   provider access at once.
 - **Provider tokens are not first-party tokens.** They carry `iss` equal to `oidc_issuer` (never the
@@ -113,13 +115,19 @@ ceremonies on the hosted pages are checked against that list.
 ### 3. Run the edge
 
 ```bash
-docker run -p 5314:5314 --env-file edge.env ghcr.io/fells-code/seamless-auth-oidc-provider:v0.1.1
+docker run -p 5314:5314 --env-file edge.env ghcr.io/fells-code/seamless-auth-oidc-provider:v0.6.0
 ```
 
-Pin the edge to the version that matches your API. With auth API 0.21.x, use edge `v0.1.1`. Edge
-`v0.2.0`, which is also the `latest` tag, speaks a newer `/oidc/*` contract and refuses to start
-against auth API 0.21.1. The [Compatibility Matrix](/build/ecosystem#compatibility-matrix) lists
-the pairs.
+Pin the edge to the version that matches your API, since each speaks one version of the `/oidc/*`
+contract and refuses to start against a peer on another:
+
+| Auth API          | Edge                                  | `/oidc/*` contract |
+| ----------------- | ------------------------------------- | ------------------ |
+| 0.24.0 and later  | `v0.6.0` (or `v0.5.1`)                | 4                  |
+| 0.22.x and 0.23.x | `v0.4.1`                              | 3                  |
+| 0.21.x            | `v0.1.1`                              | Earlier            |
+
+The [Compatibility Matrix](/build/ecosystem#compatibility-matrix) lists the current releases.
 
 | Variable                      | Required | What                                                                                                         |
 | ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
@@ -130,6 +138,10 @@ the pairs.
 | `SEAMLESS_COOKIE_SECRET`      | yes      | Signs the first-party session cookies the hosted pages use. At least 32 characters.                          |
 | `OIDC_COOKIE_KEYS`            | yes      | Comma-separated provider cookie keys, each at least 32 characters. The first signs, the rest still verify. |
 | `TRUST_PROXY`                 | no       | `true` when TLS ends at a proxy in front of the edge.                                                        |
+| `RATE_LIMIT_AUTHORIZE`        | no       | Requests a minute per client address to `/authorize`, per instance. Default `120`; `0` turns it off. Embedded, use the `rateLimits` option of `createOidcEdge`. IPv6 clients count by /56 (from 0.5.1) |
+| `RATE_LIMIT_DEVICE_AUTHORIZATION` | no   | The same for `/device/auth`. Default `30`.                                                                    |
+| `RATE_LIMIT_PUSHED_AUTHORIZATION` | no   | The same for `/request`. Default `120`.                                                                       |
+| `RATE_LIMIT_TOKEN`            | no       | The same for `/token`. Default `600`.                                                                        |
 | `PORT`                        | no       | Defaults to `5314`.                                                                                          |
 
 The issuer is not an edge setting. The edge reads it from the API at startup, along with the

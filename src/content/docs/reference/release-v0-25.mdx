@@ -1,0 +1,274 @@
+---
+title: 'v0.25 Release Notes'
+description: 'What changed in Seamless Auth v0.25: one-time codes per attempt, phone numbers unique once verified, sign-in rate limits, secret host pinning, lifetime metrics, adapter startup checks, breaking changes and upgrade steps.'
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+v0.25 finishes the v0.24 security release. One-time codes belong to the attempt that asked for
+them, phone numbers are claimed only by proving them, passkey sign-in and magic link polling have
+their own rate limits, and secrets can be pinned to the hosts they may be sent to. Every server
+adapter now checks its auth server settings at startup, and the console can finish a magic link
+again.
+
+It shipped on 2026-12-08 as auth API 0.25.0 with the admin dashboard 0.15.0 (also served by the
+API at `/console`), the OpenID Provider 0.6.0, the server adapters (core 0.28.0 and 0.28.1, Express
+0.28.0, Fastify 0.19.0, Next.js 0.12.0), the Go, Python and Rust adapters 0.8.0, the browser and
+mobile SDKs (`@seamless-auth/client` 0.11.1, `react` 0.22.0, `angular` 0.7.0, `vue` 0.6.0,
+`svelte` 0.6.0, `react-native` 0.6.1), the messaging packages 0.3.2, the CLI 0.30.6 and the starter
+templates v0.23.1. The versions that go together are in the
+[Compatibility Matrix](/build/ecosystem#compatibility-matrix). Full details are in each package's
+changelog and GitHub release.
+
+<Aside type="caution" title="Read the breaking changes first">
+  One-time codes, phone registration, the OpenID Provider's routes and every server adapter's
+  startup checks change in ways that can refuse a request or a deployment that used to work. Each is
+  in [Breaking Changes](#breaking-changes) with what to do. Coming from v0.23, read the
+  [v0.24 Release Notes](/reference/release-v0-24) first.
+</Aside>
+
+---
+
+## One-Time Codes
+
+Codes are stored per sign-in or registration attempt instead of in one slot on the user, so
+starting a flow for an address no longer replaces the code its owner is waiting on.
+
+- **A code verifies only on the attempt that requested it.** A client that starts a new attempt
+  (a second `POST /login`, for example) must send a new code on that attempt instead of submitting
+  one sent to the earlier one.
+- A code verifies only while the account still holds the address it was sent to.
+- Claiming an unverified account, by email code, magic link or OAuth, drops the codes other
+  attempts requested before the address was proven.
+- Account recovery always opens its own request. A resume records the request it resumes
+  (`resumesRequestId`) and no longer replaces the owner's code.
+
+A code sent by 0.24.x does not verify on 0.25.0. It expires within five minutes, and a new one can
+be sent. The old code columns stay in place during a rolling deploy.
+
+## Phone Numbers
+
+Phone numbers are unique only once verified. Registering a number on an account without proving it
+no longer stops the number's owner from adding it, and the API no longer tells a caller whether a
+number is registered.
+
+- Any number of unverified accounts may hold the same number. Verifying it claims it.
+- **`POST /registration/phone` no longer answers 409.** It sends a code whether or not another
+  account holds the number, and is limited per destination number at four times
+  `flow_rate_limits.otp.perIdentity` per window.
+- **`POST /registration/phone/verify` and `POST /otp/verify-phone-otp` answer 409**
+  (`Phone number in use`) when another account has already verified the number. Only someone who
+  has just proven they hold the phone sees it.
+- `POST /registration/register` drops a supplied phone only when another account has verified it,
+  and user import treats a number as taken on the same rule.
+- `PATCH /admin/users/{userId}` answers 409 instead of 500 when another account holds the email or
+  has verified the phone.
+
+## Sign-In Limits And Sessions
+
+- **Passkey sign-in is rate limited.** `POST /webauthn/login/start` and
+  `POST /webauthn/login/finish` allow 10 requests per attempt and ten times
+  `flow_rate_limits.otp.perIp` (100 by default) per address in each `flow_rate_limits` window.
+  Before, only the global limiter applied. See
+  [Flow Rate Limits](/reference/system-config#flow-rate-limits).
+- **Magic link polling is limited.** `GET /magic-link/check` allows 300 requests per attempt per
+  window, enough to poll every few seconds for the whole life of a link.
+- **A passkey start for an unknown credential no longer counts toward lockout.** It is recorded as
+  `webauthn_login_failed` instead of `login_failed`.
+- **OAuth sign-in refuses a revoked account** with `403 login_method_disabled`, as every other
+  sign-in route already did.
+- **Removing a passkey signs out other sessions.** `DELETE /users/credentials` ends every other
+  session on the account, with the reason `credential_deleted`, and keeps the one that made the
+  request. The `credentials_deleted` audit event records how many. Access tokens an adapter
+  verifies locally last until they expire.
+- **Concurrent-session eviction follows sign-ins.** `max_concurrent_sessions` now evicts the
+  sign-in that started first, not the session row created first, so a session that refreshed often
+  can be evicted. Counting, evicting and creating hold a per-user lock, so parallel sign-ins can no
+  longer leave a user above the limit.
+- **Spent WebAuthn challenges are deleted** when a new ceremony starts.
+
+## Magic Links
+
+- **The console finishes magic links again.** `/console` serves dashboard v0.15.0, which reads the
+  code from the link fragment, confirms at once on the requesting device, and sends the code with
+  an other-device approval.
+- **Native-app links send.** An entry in `magic_link_redirect_uris` with an app scheme, such as
+  `myapp://auth`, is now delivered by direct messaging. Before, such links were accepted and then
+  failed to send. An entry whose scheme a browser or mail client handles itself, such as
+  `javascript:` or `data:`, is left out with a warning. See
+  [Native-App Magic Links](/reference/system-config#native-app-magic-links).
+
+## Messaging
+
+The API depends on `@seamless-auth/messaging`, `-aws` and `-twilio` 0.3.2. Direct email delivery
+HTML-escapes the app name, code and link in the built-in templates and checks its inputs more
+strictly:
+
+- the app name must be a single line,
+- sender and recipient addresses must each be one well-formed address, bare or `Name <address>`,
+  with no control, zero-width or text-direction characters,
+- sign-in and magic links must be `http:` or `https:`, unless the scheme is one of the app schemes
+  taken from `magic_link_redirect_uris`.
+
+A deployment whose app name or sender address breaks these rules has its sends refused until the
+value is corrected.
+
+## Secrets And Outbound Requests
+
+- **Pin secrets to their hosts.** Set `<NAME>_HOSTS` next to a secret named by configuration, for
+  example `GOOGLE_CLIENT_SECRET_HOSTS=oauth2.googleapis.com`, and an OAuth provider token endpoint
+  or OTLP audit sink outside those hosts is refused. Pinning is recommended in production. An
+  unpinned secret is still sent, and production logs a warning naming its variable once. See
+  [Secret Host Pinning](/reference/environment-variables#secret-host-pinning).
+- **Each callout opens its own connection.** Webhooks, audit sinks and OAuth provider requests no
+  longer share Node's keep-alive pool, so the `CALLOUT_PRIVATE_HOSTS` and
+  `OAUTH_PROVIDER_PRIVATE_HOSTS` checks always run for the request they guard. A callout to a
+  private address and port the `ISSUER` host resolves to is refused as pointing at the API itself.
+
+## Metrics And Anomalies
+
+- **Lifetime totals.** `GET /internal/metrics/lifetime` (admin read) returns users created,
+  sign-in successes and failures, the success rate, OTP codes sent, passkey sign-ins and every audit
+  event recorded. Database triggers keep the totals, so audit retention and deleted users do not
+  lower them. `countedSince` is the earliest row covered. The console overview shows them. See
+  [Internal](/reference/auth-api-routes#internal).
+- **A quieter anomaly feed.** `GET /internal/security/anomalies` leaves out a sign-in failure when
+  its attempt succeeded after no more than two failures, and the decoy `login_failed` for an unknown
+  identifier when that address is registered within 10 minutes. Attempts that never succeed, or that
+  fail three or more times, are still listed. Every event is still recorded, and the response shape
+  is unchanged.
+
+## OpenID Provider 0.6.0
+
+- **The issuer serves only the hosted pages' adapter routes.** The edge's `/auth/*` now answers only
+  the routes the hosted pages call (`HOSTED_AUTH_ROUTES`). Admin, internal and account management
+  routes, such as `/admin/*`, `/internal/*`, `/sessions`, `/users/credentials`, `/organizations`
+  and `/logout`, answer 404 there. Serve them from your own backend's adapter. Custom hosted pages
+  (`uiDir`) that call any of them need the same change.
+- **Hardening.** A declined consent removes the grant made for it, pushed authorization requests
+  (`/request`, RFC 9126) are configured explicitly with the same client authentication, PKCE and
+  redirect URI rules as `/authorize`, and hosted page rendering no longer reads `$` patterns in
+  reflected values.
+
+## Server Adapters
+
+`@seamless-auth/core` 0.28.0, `@seamless-auth/express` 0.28.0, `@seamless-auth/fastify` 0.19.0 and
+`@seamless-auth/nextjs` 0.12.0:
+
+- **Startup checks.** An adapter refuses to start when `audience` is missing or empty, when
+  `authServerUrl` is not http or https, when it is plain http to a host other than `localhost`,
+  `127.0.0.1` or `[::1]` while `NODE_ENV` is `production`, or when `cookieSecure` is `false` in
+  production. `requireAuth`, `requireRole` and `requirePermission` run the same URL and audience
+  checks when they are created. `assertAdapterConfig` and `assertAuthServerConfig` are exported
+  from core.
+- **Tokens need `kid` and `exp`.** Access tokens and signed sign-in responses verified against the
+  JWKS must carry both, checked with 5 seconds of clock tolerance. The auth API already issues both.
+- **Bounded reads, no redirects.** The console proxy and OIDC discovery no longer follow redirects,
+  the console proxy refuses an upstream body over 10 MiB, and the Next.js adapter caps a JSON body
+  at 100 KiB.
+- **A bounded manifest.** The runtime adapter manifest is fetched only over https or plain http
+  from a loopback host, read up to 1 MiB, and used only when its `apiVersion` is a release not
+  older than the bundled copy. Otherwise the bundled manifest is used.
+- **`no-store` and `nosniff`** on every auth route response in every adapter. Passed-through files
+  keep only a CSV, NDJSON or octet-stream media type and are sent as attachments.
+- **Fewer surprise sign-outs.** `/users/me` passes an upstream 429 or 5xx through instead of
+  answering 401, and logout always clears the session cookies, the pre-auth cookie included.
+- core 0.28.1 adds `GET /internal/metrics/lifetime` to the bundled manifest.
+
+The Go, Python and Rust adapters 0.8.0 make the same move:
+
+- **Plain http to the auth API is refused** on a host that is not loopback. In Go, set
+  `InsecureCookies` to allow it; in Python, `insecure_cookies`; in Rust, `insecure_cookies` or
+  `allow_insecure_auth_server`. Serve the auth API over https.
+- **Go:** `Adapter.RequireRole` and `Verifier.RequireRole` return `(middleware, error)` and refuse
+  an empty role list. Invalid cookie names and domains are refused at setup.
+- **Rust:** every outbound request refuses redirects and has a timeout (`http_timeout`, 15 seconds
+  by default). `configure_http_client` no longer accepts a finished `reqwest::Client`.
+- **All three:** the JWKS cache caps how long a stale key set is used and checks each key's `use`
+  and `alg`, logout ends the session even when the access cookie cannot be read, and passed-through
+  bodies are marked `nosniff`. Python and Rust refuse an http JWKS URI under an https issuer.
+
+## SDKs
+
+- **One route guard behaviour across bindings.** `@seamless-auth/react` 0.22.0 adds
+  `RequireAuth` and `RequireGuest` in `@seamless-auth/react/routes`. In `@seamless-auth/vue` 0.6.0
+  and `@seamless-auth/angular` 0.7.0, `requireAuth` decides again while its route is on screen
+  whenever the session changes. In `@seamless-auth/svelte` 0.6.0, a user without one of `roles` and
+  no `forbiddenRedirectTo` gets a 403 load error instead of a redirect to `signedInPath`.
+- **The OAuth callback screens** in Vue and Angular no longer send a code they have already
+  exchanged.
+- `@seamless-auth/client` 0.11.1 and `react-native` 0.6.1 move to `@seamless-auth/types` 0.41.0.
+
+## CLI And Templates
+
+- **CLI 0.30.6.** `seamless verify` gives the Next.js starter a capture token
+  (`SEAMLESS_VERIFY_CAPTURE_TOKEN`) and sends it when reading back codes. New projects still
+  scaffold auth API v0.24.3, dashboard v0.14.0 and templates v0.23.0. See
+  [What The CLI Scaffolds](/build/ecosystem#what-the-cli-scaffolds).
+- **Templates v0.23.1.** The API starters refuse the example database password outside
+  development, FastAPI refuses `UI_ORIGINS=*`, request logs no longer carry magic link tokens, the
+  Next.js capture route answers only with its own bearer token, the Expo starter needs an https API
+  URL outside local networks, and the React OAuth starter uses the SDK's OAuth helpers.
+
+## Supply Chain
+
+The OpenID Provider (`@seamless-auth/oidc-provider`) and the messaging packages are now published
+to npm through trusted publishing: the release workflow authenticates to npm with a short-lived
+OIDC token instead of a stored npm token, and each package carries a provenance attestation. Check
+it with `npm audit signatures` after installing. `@seamless-auth/types` moves to trusted publishing
+next ([seamless-auth-types#161](https://github.com/fells-code/seamless-auth-types/issues/161)).
+
+---
+
+## Breaking Changes
+
+Check each of these before you upgrade.
+
+| Change | Who it affects | What to do |
+| ------ | -------------- | ---------- |
+| A one-time code verifies only on the attempt that requested it | Clients that start a new attempt (a second `POST /login`, a new registration) and then submit a code sent to an earlier one | Request a new code after starting a new attempt. Codes sent by 0.24.x do not verify on 0.25.0; users request another |
+| `POST /registration/phone` no longer answers 409, and a number is unique only once verified | Apps that showed "number already in use" from that 409 | Send the user to the code screen in every case. Handle `409 Phone number in use` from `POST /registration/phone/verify` and `POST /otp/verify-phone-otp` instead |
+| Passkey sign-in and magic link polling have their own rate limits | Clients that start passkey sign-in or poll `/magic-link/check` far more often than a person would | Back off on `429`. Poll no faster than every few seconds |
+| Removing a passkey signs out every other session | Apps that expect other devices to stay signed in after a passkey is removed | Tell the user other devices are signed out |
+| Direct email sends are refused for an app name on more than one line, a malformed sender address, or a link that is not `http:`, `https:` or a listed app scheme | Deployments using direct messaging with such values | Correct the app name and sender address. List app schemes in `magic_link_redirect_uris` |
+| The OpenID Provider's `/auth/*` answers only the hosted pages' routes | Apps that called admin, internal or account management routes on the issuer's origin, and custom hosted pages that call them | Call those routes through your own backend's adapter |
+| Node adapters refuse to start without `audience`, with a non-http(s) `authServerUrl`, with plain http to a non-loopback host in production, or with `cookieSecure: false` in production | Deployments that reach the API over http by an internal name, such as `http://auth-api:5312`, with `NODE_ENV=production` | Serve the auth API over https, or reach it at a loopback address. Set `audience`. A local `next start` against a container needs https or a loopback URL too |
+| Go, Python and Rust adapters 0.8.0 refuse plain http to a non-loopback auth API | The same deployments, on those adapters | Serve the auth API over https. Only for a trusted private network, set the insecure option named above |
+| Go `RequireRole` returns `(middleware, error)` | Every Go app that calls `RequireRole` | Handle the error at setup |
+| Rust `configure_http_client` takes a builder, not a finished `reqwest::Client`, and redirects are refused | Rust apps that pass their own client | Configure the builder instead |
+| Svelte `requireAuth` answers 403 for a missing role without `forbiddenRedirectTo` | SvelteKit apps relying on the redirect to `signedInPath` | Pass `forbiddenRedirectTo` to keep redirecting |
+| Vue and Angular `requireAuth` re-check the open route when the session changes | Apps that expected a page to stay open after sign-out or a role change | Expect the page to move on to sign-in, enrollment, `forbiddenRedirectTo` or `signedInPath` when the session no longer admits it |
+
+---
+
+## Upgrading
+
+1. **Upgrade the auth API** to 0.25.0. It runs additive migrations on start unless
+   `RUN_MIGRATIONS=false`: the `one_time_codes` table, the verified-only phone index and the
+   lifetime totals. The phone migration's down step fails if two accounts hold the same number.
+2. **Pin secrets in production.** Add `<NAME>_HOSTS` for every `*_CLIENT_SECRET` and every
+   `*_AUDIT_SINK_SECRET` used as an OTLP header.
+3. **Check the app name and sender address** used for direct email delivery.
+4. **Upgrade the OpenID Provider** to 0.6.0, if you run it, after moving any account or admin calls
+   off the issuer's origin. It speaks contract 4, as 0.5.x did.
+5. **Upgrade the server adapters**: `@seamless-auth/express` 0.28.0, `fastify` 0.19.0, `nextjs`
+   0.12.0, or the Go, Python or Rust adapter 0.8.0. Make sure the adapter reaches the auth API over
+   https or at a loopback address, and has `audience` set.
+6. **Upgrade the SDKs** (`react` 0.22.0, `angular` 0.7.0, `vue` 0.6.0, `svelte` 0.6.0) and the
+   dashboard to 0.15.0 if you deploy it yourself.
+
+## Not In v0.25
+
+The rest of the security work moved to the v0.26 epic
+([seamless-auth-api#651](https://github.com/fells-code/seamless-auth-api/issues/651)) and is not
+released:
+
+- Verify-only verifiers in every adapter refusing a plain http issuer or JWKS URI outside loopback.
+- Trusted publishing for `@seamless-auth/types`.
+- Adapter and SDK parity work, held to a shared conformance contract in `seamless verify`.
+- New projects from the CLI still scaffold auth API v0.24.3 and dashboard v0.14.0.
+
+Rate limit counters are still per instance
+([seamless-auth-api#581](https://github.com/fells-code/seamless-auth-api/issues/581)).

@@ -147,7 +147,7 @@ More detail on session records is in the [Session Model](/understand/sessions).
 | Absolute lifetime        | Rotation does not extend a session. Every session in a chain carries `chainStartedAt`, and its `expiresAt` is `chainStartedAt` plus `refresh_token_ttl`. Refusals are recorded with `absolute_lifetime_reached`.                                                                                                                                                                                                                                                 |
 | Idle lifetime            | A session that is not refreshed within `session_idle_ttl` (default `8h`) expires. Refusals are recorded with `idle_timeout`.                                                                                                                                                                                                                                                                                                                                       |
 | Access token checks      | Access tokens are RS256 JWTs carrying the session id. The API checks on every request that the session is not revoked, not rotated and not expired, and that the user is not revoked ([`sessionService.ts`](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/src/services/sessionService.ts)). A relying party that verifies the JWT locally against JWKS cannot see a revocation until the token expires, so keep `access_token_ttl` short. |
-| Concurrent session cap   | `max_concurrent_sessions` is unlimited (`null`) by default. When set, a new sign-in at the limit succeeds and the user's oldest sessions are revoked with `concurrent_session_limit`, recorded as `session_evicted` ([`concurrentSessionPolicy.ts`](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/src/services/concurrentSessionPolicy.ts)). A revocation that fails is logged and the sign-in continues.                                      |
+| Concurrent session cap   | `max_concurrent_sessions` is unlimited (`null`) by default. When set, a new sign-in at the limit succeeds and the user's oldest sessions are revoked with `concurrent_session_limit`, recorded as `session_evicted`. From 0.25.0 the oldest is the sign-in that started first, not the session row created first, so a session that refreshes often is still evicted in turn; eviction follows a refresh that rotated the row, and counting, evicting and creating hold a per-user lock so parallel sign-ins cannot leave a user above the cap ([`concurrentSessionPolicy.ts`](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/src/services/concurrentSessionPolicy.ts)). A revocation that fails is logged and the sign-in continues.                                      |
 | Revocation               | Users revoke their own sessions through `DELETE /sessions/:id` and `DELETE /sessions` ([`session.routes.ts`](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/src/routes/session.routes.ts)), and admins through `DELETE /admin/sessions/by-id/:id` and `DELETE /admin/sessions/:userId/revoke-all` ([`admin.routes.ts`](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/src/routes/admin.routes.ts)). Revocation takes effect on the next request the API sees.                                                                                                                                                                                                                                                                                                                                                             |
 
 `access_token_ttl` and `refresh_token_ttl` have no built-in default. The server refuses to boot
@@ -285,7 +285,10 @@ Rate limiting is layered
 - a global per-client limit (`rate_limit`, 50 requests a minute when unset) and a progressive
   slow-down after `delay_after` requests (25 when unset),
 - per-flow limits for OTP, magic link, registration and OAuth, keyed by identity where one is known
-  and by client address otherwise (`flow_rate_limits`).
+  and by client address otherwise (`flow_rate_limits`),
+- from 0.25.0, limits per sign-in attempt and per address on passkey sign-in, per attempt on
+  magic link polling, and per destination number on phone registration (see
+  [Flow Rate Limits](/reference/system-config#flow-rate-limits)).
 
 `DISABLE_AUTH_RATE_LIMITS=true` turns these limiters off for local testing and is ignored under
 `NODE_ENV=production`
@@ -341,8 +344,8 @@ upgrade.
 
 | Version          | Supported |
 | ---------------- | --------- |
-| 0.19.x (latest)  | Yes       |
-| 0.18.x and older | No        |
+| 0.25.x (latest)  | Yes       |
+| 0.24.x and older | No        |
 
 Under 0.x a minor release can contain breaking changes. Read the
 [changelog](https://github.com/fells-code/seamless-auth-api/blob/v0.19.1/CHANGELOG.md) before
@@ -387,6 +390,13 @@ A passing check shows the image was signed by `docker-publish.yml` in `fells-cod
 on GitHub Actions and recorded in the public Rekor transparency log. Do not loosen the identity to
 the whole repository. The SBOM and provenance are BuildKit attestations inside the signed index;
 read them by the verified digest with `docker buildx imagetools inspect`.
+
+The npm packages are published with provenance attestations. From the OpenID Provider 0.6.0 and
+the messaging packages 0.3.2, the release workflow publishes through npm trusted publishing: it
+authenticates to npm with a short-lived OIDC token from GitHub Actions instead of a stored npm
+token. Check the attestations of what you installed with `npm audit signatures`.
+`@seamless-auth/types` moves to trusted publishing next
+([seamless-auth-types#161](https://github.com/fells-code/seamless-auth-types/issues/161)).
 
 Source code checks run in CI:
 

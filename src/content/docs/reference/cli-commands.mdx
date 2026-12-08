@@ -399,8 +399,14 @@ code.
 
 It waits for the auth server to answer `/health/status`, then registers the address with external
 delivery, which the scaffolded stack allows in development, and prints the code from the response.
-The auth server keeps one email code per account, so the printed code replaces the one the page
-sent and works on that page. Each code expires after 5 minutes.
+From seamless-cli 0.30.5, when the owner's account is already verified and registration returns no
+code (auth API 0.24.0 and later), it starts a sign-in with `/login` and prints the sign-in code
+instead, so the owner of a local stack can sign in again. Each code expires after 5 minutes.
+
+On the auth API the CLI scaffolds (v0.24.3), an account keeps one email code, so the printed code
+replaces the one the page sent and works on that page. From auth API 0.25.0 a code verifies only on
+the attempt that requested it, and `owner-code` starts an attempt of its own, so on a stack you have
+moved to 0.25.0 read the page's code from the API's development log instead.
 
 | Argument or flag   | Effect                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------- |
