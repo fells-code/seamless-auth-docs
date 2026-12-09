@@ -357,8 +357,12 @@ These endpoints are especially important for the admin dashboard.
 | `GET`  | `/internal/security/anomalies`      | Suspicious activity feed     |
 | `GET`  | `/internal/metrics/dashboard`       | Dashboard summary metrics    |
 | `GET`  | `/internal/metrics/lifetime`        | Lifetime totals (from 0.25.0) |
+| `GET`  | `/internal/metrics/funnel`          | Time to registration, time to sign-in, passkey adoption |
+| `GET`  | `/internal/metrics/sign-ins`        | Sign-in outcomes by method, device class, mail provider and owner |
 
 Every internal route needs an admin read role.
+
+### Lifetime totals
 
 `GET /internal/metrics/lifetime` returns totals that database triggers keep as rows are written,
 so audit retention and deleted users do not lower them:
@@ -380,6 +384,68 @@ so audit retention and deleted users do not lower them:
 start from the rows present when the migration runs, so a deployment that pruned audit events
 before upgrading sees a later date than its first day. `successRate` is
 `loginSuccess / (loginSuccess + loginFailed)`, or `0` with nothing to measure.
+
+### Funnel and sign-in metrics
+
+`GET /internal/metrics/funnel` and `GET /internal/metrics/sign-ins` take an optional window,
+`from` and `to` (ISO 8601 dates). With no `from` they cover every row, and `to` defaults to now. A
+window longer than 366 days, or a `from` after `to`, answers `400`. Neither takes `interval` or
+`userId`.
+
+`GET /internal/metrics/funnel` reports intervals as percentiles, each with the `count` it was
+computed over, so a median of three readings is not mistaken for one of thousands:
+
+```json
+{
+  "timeToRegistration": { "count": 412, "medianSeconds": 74, "p90Seconds": 380 },
+  "timeToLogin": { "count": 9120, "medianSeconds": 21, "p90Seconds": 95 },
+  "passkeyAdoption": { "users": 412, "withPasskey": 301, "rate": 0.7306 },
+  "timeToFirstPasskey": { "count": 301, "medianSeconds": 140, "p90Seconds": 86400 }
+}
+```
+
+| Field                | What it measures                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `timeToRegistration` | Self-serve account creation to the first completed sign-in, per user                     |
+| `timeToLogin`        | `login_success` to the completed sign-in it led to, per attempt. OAuth is left out       |
+| `passkeyAdoption`    | Of the accounts created in the window, how many hold at least one passkey                |
+| `timeToFirstPasskey` | Account creation to the first passkey, for the accounts that enrolled one                |
+
+`medianSeconds` and `p90Seconds` are `null` when `count` is `0`.
+
+`GET /internal/metrics/sign-ins` counts per sign-in attempt, not per event:
+
+```json
+{
+  "deploymentId": "my-app",
+  "attempts": { "started": 1200, "delivered": 640, "presented": 1130, "completed": 1081 },
+  "signIns": { "success": 1081, "failed": 74, "successRate": 0.9359 },
+  "breakdown": [
+    {
+      "method": "passkey",
+      "deviceClass": "ios",
+      "mailProvider": "icloud",
+      "owner": false,
+      "success": 310,
+      "failed": 4
+    }
+  ]
+}
+```
+
+- `deploymentId` is the API's `APP_ID`, so rows collected across several deployments stay
+  attributable, or `null` when it is unset.
+- `attempts` counts distinct attempts that `started` (a `login_success` or `user_created` row), had
+  a code or link `delivered`, `presented` a factor whatever the outcome, and `completed`.
+  `delivered` is not a strict step: a passkey attempt reaches `presented` with nothing sent.
+- `breakdown` has one row per `method` (`passkey`, `otp`, `magic_link`, `oauth`, `totp`),
+  `deviceClass` (`ios`, `android`, `macos`, `windows`, `linux`, `chromeos`, `bot`, `unknown`),
+  `mailProvider` (`gmail`, `outlook`, `yahoo`, `icloud`, `proton`, `aol`, `fastmail`, `gmx`,
+  `zoho`, `yandex`, `other`) and `owner` flag. `success` counts attempts in which the method
+  succeeded at least once, and `failed` attempts in which it was presented and never succeeded.
+  `deviceClass`, `mailProvider` and `owner` are `null` where the row was written without them.
+
+### Security anomalies
 
 From 0.25.0, `GET /internal/security/anomalies` leaves out ordinary sign-in friction: a failure
 whose attempt succeeded after no more than two failures, and the decoy `login_failed` for an

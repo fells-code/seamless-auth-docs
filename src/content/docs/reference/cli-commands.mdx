@@ -403,10 +403,12 @@ From seamless-cli 0.30.5, when the owner's account is already verified and regis
 code (auth API 0.24.0 and later), it starts a sign-in with `/login` and prints the sign-in code
 instead, so the owner of a local stack can sign in again. Each code expires after 5 minutes.
 
-On the auth API the CLI scaffolds (v0.24.3), an account keeps one email code, so the printed code
-replaces the one the page sent and works on that page. From auth API 0.25.0 a code verifies only on
-the attempt that requested it, and `owner-code` starts an attempt of its own, so on a stack you have
-moved to 0.25.0 read the page's code from the API's development log instead.
+On auth API 0.24.x and earlier, an account keeps one email code, so the printed code replaces the
+one the page sent and works on that page. From auth API 0.25.0 a code verifies only on the attempt
+that requested it, and `owner-code` starts an attempt of its own, so on 0.25.0 and later read the
+page's code from the API's development log instead
+([seamless-cli#388](https://github.com/fells-code/seamless-cli/issues/388)). `seamless-cli`
+%%scaffold:cli%% scaffolds auth API v%%scaffold:api%%.
 
 | Argument or flag   | Effect                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------- |

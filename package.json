@@ -10,10 +10,11 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "lint": "eslint . && node scripts/check-no-h1.mjs && node scripts/check-sdk-results.mjs",
+    "lint": "eslint . && node scripts/check-no-h1.mjs && node scripts/check-sdk-results.mjs && node scripts/check-release-tokens.mjs",
     "format": "prettier -w .",
     "typecheck": "astro check",
-    "check:matrix": "node scripts/check-compat-matrix.mjs",
+    "check:releases": "node scripts/releases.mjs",
+    "releases:update": "node scripts/releases.mjs --write",
     "prepare": "husky"
   },
   "dependencies": {

@@ -165,32 +165,32 @@ rather than by assembling every piece manually.
 
 ## Compatibility Matrix
 
-Versions and declared ranges of each package as of the **v0.25.0** release, **2026-12-08**: the npm
-`latest` tag for npm packages, and the latest GitHub Release for `seamless-auth-api` and
-`seamless-auth-admin-dashboard`. Ranges are read from the released `package.json`. Every package
-and the auth API require Node.js 22 or later (`engines.node` is `>=22`), except the messaging
-packages, which require Node.js 18 or later.
+Versions and declared ranges of each package as of auth API **%%version:api%%**, released
+**%%date:api%%**: the npm `latest` tag for npm packages, and the latest GitHub Release for
+`seamless-auth-api` and `seamless-auth-admin-dashboard`. Ranges are read from the released
+`package.json`. Every package and the auth API require Node.js 22 or later (`engines.node` is
+`>=22`), except the messaging packages, which require Node.js 18 or later.
 
-| Package                           | Latest release | Declares on other Seamless packages                                                  | Other peer ranges                                                             |
-| --------------------------------- | -------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `seamless-auth-api`               | 0.25.0         | `@seamless-auth/types` ^0.41.0, `@seamless-auth/messaging`, `-aws`, `-twilio` ^0.3.2 | None                                                                          |
-| `@seamless-auth/oidc-provider`    | 0.6.0          | `@seamless-auth/express` and `core` ^0.27.0, `@seamless-auth/types` ^0.41.0          | None                                                                          |
-| `@seamless-auth/core`             | 0.28.1         | `@seamless-auth/types` ^0.41.0                                                       | None                                                                          |
-| `@seamless-auth/express`          | 0.28.0         | `@seamless-auth/core` ^0.28.0                                                        | `express` >=5.0.0                                                             |
-| `@seamless-auth/fastify`          | 0.19.0         | `@seamless-auth/core` ^0.28.0                                                        | `fastify` >=5.0.0                                                             |
-| `@seamless-auth/nextjs`           | 0.12.0         | `@seamless-auth/core` ^0.28.0, `@seamless-auth/types` ^0.41.0                        | None                                                                          |
-| `@seamless-auth/client`           | 0.11.1         | `@seamless-auth/types` ^0.41.0                                                       | None                                                                          |
-| `@seamless-auth/react`            | 0.22.0         | `@seamless-auth/client` ^0.11.1, `@seamless-auth/types` ^0.41.0                      | `react` and `react-dom` 18 or 19, optional `react-router-dom` 6.4+ or 7.15.1+ |
-| `@seamless-auth/angular`          | 0.7.0          | `@seamless-auth/client` ^0.11.1                                                      | `@angular/core`, `common`, `router` 20, 21, or 22, and `rxjs` 7               |
-| `@seamless-auth/vue`              | 0.6.0          | `@seamless-auth/client` ^0.11.1                                                      | `vue` 3.5+, optional `vue-router` 4.4+ or 5                                   |
-| `@seamless-auth/svelte`           | 0.6.0          | `@seamless-auth/client` ^0.11.1                                                      | `svelte` 5, optional `@sveltejs/kit` 2.26+ or 3                               |
-| `@seamless-auth/react-native`     | 0.6.1          | `@seamless-auth/client` ^0.11.1, `@seamless-auth/types` ^0.41.0                      | `react` 18 or 19                                                              |
-| `@seamless-auth/types`            | 0.41.0         | None                                                                                 | None                                                                          |
-| `@seamless-auth/messaging`        | 0.3.2          | `@seamless-auth/types` ^0.34.0                                                       | None                                                                          |
-| `@seamless-auth/messaging-aws`    | 0.3.2          | `@seamless-auth/messaging` ^0.3.2                                                    | None                                                                          |
-| `@seamless-auth/messaging-twilio` | 0.3.2          | `@seamless-auth/messaging` ^0.3.2                                                    | None                                                                          |
-| `seamless-cli`                    | 0.30.6         | `@seamless-auth/types` ^0.41.0                                                       | None                                                                          |
-| `seamless-auth-admin-dashboard`   | 0.15.0         | `@seamless-auth/react` ^0.22.0, `@seamless-auth/client` ^0.11.1, `@seamless-auth/types` ^0.41.0 | None                                                               |
+| Package                           | Latest release                  | Declares on other Seamless packages | Other peer ranges            |
+| --------------------------------- | ------------------------------- | ----------------------------------- | ---------------------------- |
+| `seamless-auth-api`               | %%version:api%%                 | %%declares:api%%                    | %%peers:api%%                |
+| `@seamless-auth/oidc-provider`    | %%version:edge%%                | %%declares:edge%%                   | %%peers:edge%%               |
+| `@seamless-auth/core`             | %%version:core%%                | %%declares:core%%                   | %%peers:core%%               |
+| `@seamless-auth/express`          | %%version:express%%             | %%declares:express%%                | %%peers:express%%            |
+| `@seamless-auth/fastify`          | %%version:fastify%%             | %%declares:fastify%%                | %%peers:fastify%%            |
+| `@seamless-auth/nextjs`           | %%version:nextjs%%              | %%declares:nextjs%%                 | %%peers:nextjs%%             |
+| `@seamless-auth/client`           | %%version:client%%              | %%declares:client%%                 | %%peers:client%%             |
+| `@seamless-auth/react`            | %%version:react%%               | %%declares:react%%                  | %%peers:react%%              |
+| `@seamless-auth/angular`          | %%version:angular%%             | %%declares:angular%%                | %%peers:angular%%            |
+| `@seamless-auth/vue`              | %%version:vue%%                 | %%declares:vue%%                    | %%peers:vue%%                |
+| `@seamless-auth/svelte`           | %%version:svelte%%              | %%declares:svelte%%                 | %%peers:svelte%%             |
+| `@seamless-auth/react-native`     | %%version:react-native%%        | %%declares:react-native%%           | %%peers:react-native%%       |
+| `@seamless-auth/types`            | %%version:types%%               | %%declares:types%%                  | %%peers:types%%              |
+| `@seamless-auth/messaging`        | %%version:messaging%%           | %%declares:messaging%%              | %%peers:messaging%%          |
+| `@seamless-auth/messaging-aws`    | %%version:messaging-aws%%       | %%declares:messaging-aws%%          | %%peers:messaging-aws%%      |
+| `@seamless-auth/messaging-twilio` | %%version:messaging-twilio%%    | %%declares:messaging-twilio%%       | %%peers:messaging-twilio%%   |
+| `seamless-cli`                    | %%version:cli%%                 | %%declares:cli%%                    | %%peers:cli%%                |
+| `seamless-auth-admin-dashboard`   | %%version:dashboard%%           | %%declares:dashboard%%              | %%peers:dashboard%%          |
 
 How to read it:
 
@@ -198,21 +198,19 @@ How to read it:
   0.20.x but not 0.21.0. A package moves to a new minor of a dependency only when its own range is
   bumped and released.
 - `@seamless-auth/express`, `fastify`, and `nextjs` declare `@seamless-auth/core` as
-  `workspace:^`, which pnpm rewrites at publish to a caret on the core version in the same release
-  (`^0.28.0` today).
-- `@seamless-auth/oidc-provider` 0.6.0 still declares `express` and `core` ^0.27.0. An app that
-  embeds it next to an adapter on 0.28 gets two copies of `core`. The published image is
-  unaffected.
-- Every package that declares `@seamless-auth/types` is on ^0.41.0 except the messaging packages,
-  which declare ^0.34.0. The auth API installs both.
+  `workspace:^`, which pnpm rewrites at publish to a caret on the core version in the same release.
+- When two packages in one app declare different minors of the same Seamless dependency (for
+  example `@seamless-auth/oidc-provider` embedded next to an adapter, or two `@seamless-auth/types`
+  ranges), npm installs one copy per minor. The published images are unaffected.
 - `@seamless-auth/oidc-provider` 0.5.0 and later speak OpenID Provider contract version 4, as auth
   API 0.24.0 and later do. Each refuses to start against a peer on contract 3 (`oidc-provider`
   0.4.x, auth API 0.22.0 and 0.23.0), so upgrade the two together. Its `permissions` and
   `custom_claims` scopes need auth API 0.23.0 or later.
 - Magic links need a code from the link fragment from auth API 0.24.0. The clients that send it are
   `@seamless-auth/client` 0.11.0 and later (with `react` 0.21.0, `angular` 0.6.0, `vue` 0.5.0,
-  `svelte` 0.5.0, `react-native` 0.6.0 and later) and the dashboard 0.15.0. Dashboard 0.14.0, which
-  auth API 0.24.x serves at `/console`, cannot finish a magic link against auth API 0.24.0 or later.
+  `svelte` 0.5.0, `react-native` 0.6.0 and later) and the dashboard 0.15.0 and later. Dashboard
+  0.14.0, which auth API 0.24.x serves at `/console`, cannot finish a magic link against auth API
+  0.24.0 or later.
 - The cookie `SameSite` default is `lax` from `core` and `express` 0.27.0, `fastify` 0.18.0 and
   `nextjs` 0.11.0, and the cross-site guard runs whatever the `SameSite` setting. A browser app on
   another site sets `cookieSameSite: 'none'`; see
@@ -229,66 +227,64 @@ How to read it:
 
 ### Python, Go, And Rust Adapters
 
-These are not npm packages, so they sit outside the table above and `npm run check:matrix`. Each
-declares no range on another Seamless package; it reads the auth API's adapter manifest at runtime
-instead.
+These are not npm packages, so they sit outside the table above. Each declares no range on another
+Seamless package; it reads the auth API's adapter manifest at runtime instead.
 
-| Adapter                                  | Latest release | Registry                       | Needs                                                          |
-| ---------------------------------------- | -------------- | ------------------------------ | -------------------------------------------------------------- |
-| `seamless-auth` (Python)                 | 0.8.0          | PyPI                           | Python 3.11+, FastAPI 0.115+ or Django 5.2+, auth API v0.18.0+ (permission guards: v0.23.0+) |
-| `github.com/fells-code/seamless-auth-go` | v0.8.0         | Go module proxy (tag `v0.8.0`) | Go 1.22+, auth API v0.18.0+ (permission guards: v0.23.0+)      |
-| `seamless-auth` (Rust)                   | 0.8.0          | crates.io                      | Rust 1.88+, Axum 0.8, auth API v0.18.0+ (permission guards: v0.23.0+) |
+| Adapter                                  | Latest release        | Registry                                     | Needs                                                                                        |
+| ---------------------------------------- | --------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `seamless-auth` (Python)                 | %%version:python%%    | PyPI                                         | Python 3.11+, FastAPI 0.115+ or Django 5.2+, auth API v0.18.0+ (permission guards: v0.23.0+) |
+| `github.com/fells-code/seamless-auth-go` | v%%version:go%%       | Go module proxy (tag `v%%version:go%%`)      | Go 1.22+, auth API v0.18.0+ (permission guards: v0.23.0+)                                    |
+| `seamless-auth` (Rust)                   | %%version:rust%%      | crates.io                                    | Rust 1.88+, Axum 0.8, auth API v0.18.0+ (permission guards: v0.23.0+)                        |
 
 ### What The CLI Scaffolds
 
-`seamless-cli` 0.30.6 does not install the newest of everything. It pins the images and the
-template tag it scaffolds, so a given CLI version always produces the same project:
+`seamless-cli` %%scaffold:cli%% does not install the newest of everything. It pins the images and
+the template tag it scaffolds, so a given CLI version always produces the same project:
 
-| What `seamless init` uses | Pinned to                                                      | Where it is set                                         |
-| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
-| Auth API image            | `ghcr.io/fells-code/seamless-auth-api:v0.24.3`                 | `seamless-cli` `src/core/images.ts`                     |
-| Admin dashboard image     | `ghcr.io/fells-code/seamless-auth-admin-dashboard:v0.14.0`     | `seamless-cli` `src/core/images.ts`                     |
-| Starter templates         | `fells-code/seamless-templates` at `v0.23.0`                   | `seamless-cli` `src/core/images.ts`                     |
-| Express API template      | `@seamless-auth/express` ^0.27.0                               | `templates/api/express/package.json`                    |
-| Fastify API template      | `@seamless-auth/fastify` ^0.18.0                               | `templates/api/fastify/package.json`                    |
-| Next.js template          | `@seamless-auth/nextjs` ^0.11.0, `@seamless-auth/react` ^0.21.0, `@seamless-auth/client` ^0.11.0 | `templates/fullstack/nextjs/package.json` |
-| React web templates       | `@seamless-auth/react` ^0.21.0                                 | `templates/web/react-vite`, `templates/web/react-oauth` |
-| Angular web template      | `@seamless-auth/angular` ^0.6.0                                | `templates/web/angular/package.json`                    |
-| Vue web template          | `@seamless-auth/vue` ^0.5.0                                    | `templates/web/vue/package.json`                        |
-| SvelteKit web template    | `@seamless-auth/svelte` ^0.5.0                                 | `templates/web/svelte/package.json`                     |
-| Expo template             | `@seamless-auth/react-native` ^0.6.0                           | `templates/mobile/expo/package.json`                    |
-| Gin API template          | `github.com/fells-code/seamless-auth-go` v0.7.0                | `templates/api/gin/go.mod`                              |
-| Axum API template         | `seamless-auth` 0.7                                            | `templates/api/axum/Cargo.toml`                         |
-| FastAPI API template      | `seamless-auth[fastapi]>=0.7,<0.8`                             | `templates/api/fastapi/pyproject.toml`                  |
+| What `seamless init` uses | Pinned to                                                                | Where it is set                                         |
+| ------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Auth API image            | `ghcr.io/fells-code/seamless-auth-api:v%%scaffold:api%%`                 | `seamless-cli` `src/core/images.ts`                     |
+| Admin dashboard image     | `ghcr.io/fells-code/seamless-auth-admin-dashboard:v%%scaffold:dashboard%%` | `seamless-cli` `src/core/images.ts`                   |
+| Starter templates         | `fells-code/seamless-templates` at `v%%scaffold:templates%%`             | `seamless-cli` `src/core/images.ts`                     |
+| Express API template      | %%scaffold-declares:express%%                                            | `templates/api/express/package.json`                    |
+| Fastify API template      | %%scaffold-declares:fastify%%                                            | `templates/api/fastify/package.json`                    |
+| Next.js template          | %%scaffold-declares:nextjs%%                                             | `templates/fullstack/nextjs/package.json`               |
+| React web template        | %%scaffold-declares:react-vite%%                                         | `templates/web/react-vite/package.json`                 |
+| React OAuth web template  | %%scaffold-declares:react-oauth%%                                        | `templates/web/react-oauth/package.json`                |
+| Angular web template      | %%scaffold-declares:angular%%                                            | `templates/web/angular/package.json`                    |
+| Vue web template          | %%scaffold-declares:vue%%                                                | `templates/web/vue/package.json`                        |
+| SvelteKit web template    | %%scaffold-declares:svelte%%                                             | `templates/web/svelte/package.json`                     |
+| Expo template             | %%scaffold-declares:expo%%                                               | `templates/mobile/expo/package.json`                    |
+| Gin API template          | %%scaffold-declares:gin%%                                                | `templates/api/gin/go.mod`                              |
+| Axum API template         | %%scaffold-declares:axum%%                                               | `templates/api/axum/Cargo.toml`                         |
+| FastAPI API template      | %%scaffold-declares:fastapi%%                                            | `templates/api/fastapi/pyproject.toml`                  |
 
-Template paths are inside `fells-code/seamless-templates` at `v0.23.0`; `v0.23.1` keeps the same
-ranges. The CLI scaffolds auth API v0.24.3, so a scaffolded stack is on OpenID Provider contract 4
-and runs `oidc-provider` 0.5.1 or 0.6.0, and its magic links carry a code. The scaffolded dashboard
-v0.14.0, and the `/console` that auth API v0.24.3 serves, cannot finish a magic link: sign in to them
-with a passkey or a one-time code. The templates' adapter ranges are one minor behind the current
-releases: `express` ^0.27.0, `fastify` ^0.18.0 and `nextjs` ^0.11.0 against 0.28.0, 0.19.0 and
-0.12.0, and the Gin, Axum and FastAPI templates on the 0.7 line against 0.8.0. A new project gets
-the v0.25 adapter startup checks only after it moves its adapter range to the current line.
+Template paths are inside `fells-code/seamless-templates` at `v%%scaffold:templates%%`. A scaffolded
+project keeps these versions until you change them: compare the template ranges with the
+[Compatibility Matrix](#compatibility-matrix) and move a range to the current line to pick up what
+the newer adapter or SDK added. When the scaffolded auth API is older than the newest release, read
+the release notes in between before you bump the image tag; for example auth API 0.25.0 changes how
+one-time codes verify, which `seamless owner-code` depends on
+([seamless-cli#388](https://github.com/fells-code/seamless-cli/issues/388)). Dashboard 0.14.0, and
+the `/console` that auth API 0.24.x serves, cannot finish a magic link: sign in to them with a
+passkey or a one-time code.
 
 ### Keeping This Matrix Current
 
-Update this section in the same change that documents a release:
+Every version in this section, and the current versions elsewhere on the site, come from
+`src/data/releases.json`. Pages write a token such as `%%version:<id>%%` instead of a number,
+and the build replaces it (`src/releases.mjs`). After a release:
 
-1. For each package published, set its version from its `package.json` on `main` and update every
-   range that points at it (`dependencies` and `peerDependencies`).
-2. When `seamless-cli` changes `SEAMLESS_AUTH_API_VERSION`, `SEAMLESS_AUTH_ADMIN_DASHBOARD_VERSION`,
-   or `SEAMLESS_TEMPLATES_REF` in `src/core/images.ts`, update the scaffold table and re-read the
-   template ranges at the new tag.
-3. Change the date at the top of the section, then run `npm run check:matrix`.
+1. Run `npm run releases:update`. It reads the latest release of every package from npm, GitHub
+   Releases, the Go module proxy, PyPI and crates.io, the ranges each one declares, and the CLI's
+   scaffold pins and template ranges at the CLI's release tag, and rewrites `src/data/releases.json`.
+2. Read the diff, update any prose the release changes (the notes above, a new release notes
+   page), and commit.
 
-`npm run check:matrix` (`scripts/check-compat-matrix.mjs`) reads the table above and compares each
-"Latest release" with what is actually released: `npm view <package> version` for the npm packages, and
-the latest GitHub release tag for `seamless-auth-api` and `seamless-auth-admin-dashboard`, which are
-not published to npm. It prints `ok` or `drift` per row and exits 1 on any drift or on an npm
-package it cannot look up. A GitHub row it cannot read (for example over the unauthenticated rate
-limit) is skipped with a note. It needs the network, so it is not part of `npm run lint`. The
-`check-compat-matrix` workflow runs it every Monday and on demand (`workflow_dispatch`), so a failed
-run means a release has outpaced this table.
+`npm run check:releases` (`scripts/releases.mjs`) compares `src/data/releases.json` with the same
+sources and exits 1 on any difference. It needs the network, so it is not part of `npm run lint`.
+The `check-compat-matrix` workflow runs it every Monday and on demand (`workflow_dispatch`), so a
+failed run means a release has outpaced the site.
 
 ---
 

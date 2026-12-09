@@ -1,0 +1,249 @@
+{
+  "packages": {
+    "api": {
+      "version": "0.25.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/messaging": "^0.3.2",
+        "@seamless-auth/messaging-aws": "^0.3.2",
+        "@seamless-auth/messaging-twilio": "^0.3.2",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "edge": {
+      "version": "0.6.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/core": "^0.27.0",
+        "@seamless-auth/express": "^0.27.0",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "core": {
+      "version": "0.28.1",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "express": {
+      "version": "0.28.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/core": "^0.28.0"
+      },
+      "peers": {
+        "express": ">=5.0.0",
+        "@types/express": ">=5.0.0"
+      }
+    },
+    "fastify": {
+      "version": "0.19.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/core": "^0.28.0"
+      },
+      "peers": {
+        "fastify": ">=5.0.0"
+      }
+    },
+    "nextjs": {
+      "version": "0.12.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/core": "^0.28.0",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "client": {
+      "version": "0.11.1",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "react": {
+      "version": "0.22.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {
+        "react": "^18.0.0 || ^19.0.0",
+        "react-dom": "^18.0.0 || ^19.0.0",
+        "react-router-dom": "^6.4.0 || ^7.15.1 (optional)"
+      }
+    },
+    "angular": {
+      "version": "0.7.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1"
+      },
+      "peers": {
+        "rxjs": "^7.4.0",
+        "@angular/core": "^20.0.0 || ^21.0.0 || ^22.0.0",
+        "@angular/common": "^20.0.0 || ^21.0.0 || ^22.0.0",
+        "@angular/router": "^20.0.0 || ^21.0.0 || ^22.0.0"
+      }
+    },
+    "vue": {
+      "version": "0.6.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1"
+      },
+      "peers": {
+        "vue": "^3.5.0",
+        "vue-router": "^4.4.0 || ^5.0.0 (optional)"
+      }
+    },
+    "svelte": {
+      "version": "0.6.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1"
+      },
+      "peers": {
+        "svelte": "^5.0.0",
+        "@sveltejs/kit": "^2.26.0 || ^3.0.0 (optional)"
+      }
+    },
+    "react-native": {
+      "version": "0.6.1",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {
+        "react": "^18.0.0 || ^19.0.0"
+      }
+    },
+    "types": {
+      "version": "0.41.0",
+      "date": "2026-11-27",
+      "declares": {},
+      "peers": {}
+    },
+    "messaging": {
+      "version": "0.3.2",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/types": "^0.34.0"
+      },
+      "peers": {}
+    },
+    "messaging-aws": {
+      "version": "0.3.2",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/messaging": "^0.3.2"
+      },
+      "peers": {}
+    },
+    "messaging-twilio": {
+      "version": "0.3.2",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/messaging": "^0.3.2"
+      },
+      "peers": {}
+    },
+    "cli": {
+      "version": "0.30.7",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "dashboard": {
+      "version": "0.15.0",
+      "date": "2026-12-08",
+      "declares": {
+        "@seamless-auth/client": "^0.11.1",
+        "@seamless-auth/react": "^0.22.0",
+        "@seamless-auth/types": "^0.41.0"
+      },
+      "peers": {}
+    },
+    "templates": {
+      "version": "0.23.1",
+      "date": "2026-12-08",
+      "declares": {},
+      "peers": {}
+    },
+    "go": {
+      "version": "0.8.0",
+      "date": "2026-12-08",
+      "declares": {},
+      "peers": {}
+    },
+    "python": {
+      "version": "0.8.0",
+      "date": "2026-12-08",
+      "declares": {},
+      "peers": {}
+    },
+    "rust": {
+      "version": "0.8.0",
+      "date": "2026-12-08",
+      "declares": {},
+      "peers": {}
+    }
+  },
+  "scaffold": {
+    "cli": "0.30.7",
+    "api": "0.24.3",
+    "dashboard": "0.14.0",
+    "templates": "0.23.1",
+    "templateRanges": {
+      "express": {
+        "@seamless-auth/express": "^0.27.0"
+      },
+      "fastify": {
+        "@seamless-auth/fastify": "^0.18.0"
+      },
+      "nextjs": {
+        "@seamless-auth/client": "^0.11.0",
+        "@seamless-auth/nextjs": "^0.11.0",
+        "@seamless-auth/react": "^0.21.0"
+      },
+      "react-vite": {
+        "@seamless-auth/react": "^0.21.0"
+      },
+      "react-oauth": {
+        "@seamless-auth/client": "^0.11.0",
+        "@seamless-auth/react": "^0.21.0"
+      },
+      "angular": {
+        "@seamless-auth/angular": "^0.6.0"
+      },
+      "vue": {
+        "@seamless-auth/vue": "^0.5.0"
+      },
+      "svelte": {
+        "@seamless-auth/svelte": "^0.5.0"
+      },
+      "expo": {
+        "@seamless-auth/react-native": "^0.6.0"
+      },
+      "gin": {
+        "github.com/fells-code/seamless-auth-go": "v0.7.0"
+      },
+      "axum": {
+        "seamless-auth": "0.7"
+      },
+      "fastapi": {
+        "seamless-auth[fastapi]": ">=0.7,<0.8"
+      }
+    }
+  }
+}

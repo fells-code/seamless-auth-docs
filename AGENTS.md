@@ -159,6 +159,29 @@ sections are `start`, `build`, `understand`, `operate`, `compare`, `troubleshoot
 and `reference`, ordered by the sidebar groups in `astro.config.mjs`. Prefer
 placing new docs in the right section instead of overloading `start`.
 
+### Release versions
+
+Never type the current version of a package into a page. Write a token and the
+build fills it in from `src/data/releases.json`:
+
+| Token                                           | Renders                                             |
+| ----------------------------------------------- | --------------------------------------------------- |
+| `%%version:<id>%%`                              | Latest release, such as `0.28.0`                    |
+| `%%date:<id>%%`                                 | Release date of that version                        |
+| `%%minor:<id>%%`                                | `0.25` for `0.25.0`                                 |
+| `%%prev-minor:<id>%%`                           | The minor before it                                 |
+| `%%declares:<id>%%`                             | The `@seamless-auth/*` ranges that release declares |
+| `%%peers:<id>%%`                                | Its other peer dependencies                         |
+| `%%scaffold:<cli\|api\|dashboard\|templates>%%` | What the latest CLI scaffolds                       |
+| `%%scaffold-declares:<template>%%`              | The ranges a scaffolded starter declares            |
+
+Ids are the keys of `PACKAGES` and `SCAFFOLD_TEMPLATES` in `src/releases.mjs`.
+Tokens work in prose, inline code, code blocks and link URLs, but not in
+frontmatter or JSX attributes; `npm run lint` fails on one it cannot resolve.
+After a release, run `npm run releases:update` and commit the data file. Keep
+literal versions only where the version is the point: "from 0.25.0", release
+notes, and a page audited against one tag.
+
 ## Available MDX Components
 
 Import components at the top of the MDX file:

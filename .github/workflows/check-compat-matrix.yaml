@@ -3,8 +3,8 @@ name: check-compat-matrix
 on:
   workflow_dispatch:
   schedule:
-    # Mondays 13:00 UTC. Fails when a package has been released past the version the
-    # Compatibility Matrix in build/ecosystem.mdx documents.
+    # Mondays 13:00 UTC. Fails when a package has been released past the version
+    # src/data/releases.json records.
     - cron: '0 13 * * 1'
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    name: compatibility matrix versions
+    name: release versions
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,6 +20,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-      - run: npm run check:matrix
+      - run: npm run check:releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
